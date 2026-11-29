@@ -531,7 +531,9 @@ export class WorldRenderer {
         key: `p:${index}`, item, type: item.type, variant: item.variant, facing: item.facing, order: 0,
         dx: 0, dy: 0, x: fv.x, y: fv.y, z: fv.y, ground: false,
         height: ISO_TYPES[item.type]?.height ?? 64,
-        halfW: ((w + h) * g.tileW) / 4 + 32,
+        // 足迹投影半宽（(w+h)*tileW/4）；旧版额外 +32（约 1 格宽限）会让玩家在侧后方
+        // 一格也被判定遮挡，与"整片街区发虚"的观感有关，2026-11-29 收紧到投影边界
+        halfW: ((w + h) * g.tileW) / 4,
       });
       index++;
     }
@@ -1287,20 +1289,35 @@ export class WorldRenderer {
   }
 
   /**
-   * 遮挡处理：角色走到高构件（房屋/树/城门/鼓楼）后侧时，把该构件平滑淡出，
-   * 让走在街面上的人物不被屋顶或树冠完全盖住；离开后恢复不透明。
+   * 遮挡处理：角色被高构件（房屋/树木/城门/鼓楼）的贴图覆盖时，把该构件平滑淡出。
+   * 约束（2026-11-29 视觉体检后重写）：
+   * - 只淡出**真正覆盖玩家**的构件：玩家投影点须落在贴图矩形内（垂直落在构件高度区间、
+   *   水平落在足迹投影半宽内），而不是旧版"高度区间内一律淡"的粗判定；
+   * - 同一时刻最多淡出 2 栋（按 z 从近到远），避免整片街区同时发虚；
+   * - 淡出目标由 0.4 提到 0.72：既能看清人物，建筑仍保持可辨识轮廓；
+   * - 过渡步进加快（dt*12），穿门瞬间不再长时间"鬼影"。
    */
   private updateOccluders(dt: number): void {
     const p = this.player?.root;
     if (!p) return;
-    const step = Math.min(1, dt * 8);
+    const step = Math.min(1, dt * 12);
+    // 收集覆盖玩家的构件，z 大者更靠镜头（遮挡更重），优先淡出
+    const covering: { node: Container; z: number }[] = [];
     for (const [key, node] of this.isoVisible) {
       const unit = this.isoUnits.get(key);
       if (!unit || unit.ground) continue;
       const covered = unit.height > 120
         && p.y < unit.z && p.y > unit.z - unit.height
         && Math.abs(p.x - unit.x) < unit.halfW;
-      const target = covered ? 0.4 : 1;
+      if (covered) covering.push({ node, z: unit.z });
+    }
+    covering.sort((a, b) => b.z - a.z);
+    const faded = new Set<Container>();
+    for (const c of covering.slice(0, 2)) faded.add(c.node);
+    for (const [key, node] of this.isoVisible) {
+      const unit = this.isoUnits.get(key);
+      if (!unit || unit.ground) continue;
+      const target = faded.has(node) ? 0.72 : 1;
       if (Math.abs(node.alpha - target) < 0.01) node.alpha = target;
       else node.alpha += (target - node.alpha) * step;
     }

@@ -596,10 +596,9 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       line([[1, 48], [94, 48]], 6, 'ground_stone');
       // 南北御街（宫城正门 → 比干 → 南坊 → 南摘星楼门）
       line([[48, 38], [48, 94]], 6, 'ground_stone');
-      // 南坊：横坊街 + 双竖巷
-      line([[28, 62], [72, 62]], 4, 'ground_stone');
-      line([[36, 62], [36, 84]], 3, 'ground_stone');
-      line([[60, 62], [60, 84]], 3, 'ground_stone');
+      // 南坊横巷（2026-11-29 四坊对称重排）：贯通东西两墙，把南半城等分为上下两带，
+      // 原「横坊街 + 双竖巷」的碎片化路网会让民居散点、市坊无街可依，改为一条主巷
+      line([[6, 62], [88, 62]], 3, 'ground_stone');
       const fillU = (gy, gaps) => {
         for (let x = 6; x < 90;) {
           const g = gaps.find(([a, b]) => x <= b && x + 5 >= a);
@@ -624,13 +623,12 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       prop('palace_corner', 90, 4, 2, 2);
       prop('palace_corner', 4, 90, 2, 2);
       prop('palace_corner', 90, 90, 2, 2);
-      // 四门归中：N 主门/S 摘星楼门（sw 原版）、W 渑池门/E 鹿台门（se 镜像）；暖赭 tint 把
-      // 灰石城台与黑垛口拉向宫墙的暖色系（2026-11-29 城墙城门风格调和）
-      const GATE_TINT = { tint: 0xf2d8b0 };
-      prop('gate_keep', 42, 4, 12, 6, { facing: 'sw', ...GATE_TINT });
-      prop('gate_keep', 42, 90, 12, 6, { facing: 'sw', ...GATE_TINT });
-      prop('gate_keep', 4, 42, 6, 12, { facing: 'se', ...GATE_TINT });
-      prop('gate_keep', 86, 42, 6, 12, { facing: 'se', ...GATE_TINT });
+      // 四门归中：N 主门/S 摘星楼门（sw 原版）、W 渑池门/E 鹿台门（se 镜像）。
+      // 2026-11-29 风格统一：去掉暖赭 tint，城台回到贴图原本的中性石灰，与宫墙台基同色系
+      prop('gate_keep', 42, 4, 12, 6, { facing: 'sw' });
+      prop('gate_keep', 42, 90, 12, 6, { facing: 'sw' });
+      prop('gate_keep', 4, 42, 6, 12, { facing: 'se' });
+      prop('gate_keep', 86, 42, 6, 12, { facing: 'se' });
 
       // ===== 鹿台宫城（北城中央）：宫墙环 + 汉白玉广场 + 太和殿式主殿 + 双配殿 + 白塔 =====
       rect(36, 18, 26, 20, (x, y) => setT(x, y, 'ground_marble'));
@@ -654,71 +652,54 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       prop('palace_hall_s', 36, 26, 4, 4);
       prop('palace_hall_s', 55, 26, 4, 4);
       prop('pagoda', 57, 18, 3, 3);
+      // 宫前广场（汉白玉）：宫门 → 东西大御道之间，填住原北城中央的大片空石板
+      rect(36, 40, 26, 5, (x, y) => setT(x, y, 'ground_marble'));
 
-      // ===== 四坊规划（坊市制重排）：宫城居北、十字御街分四坊——
-      // 西北居民坊（三行合院 + 坊署）、东北御苑桑林、西南市坊（酒池市楼沿横坊街）、
-      // 东南居民坊（两列合院 + 坊署 + 摘星楼桑林）；各坊以工笔配殿为坊署驻坊口 =====
-      placeNear('palace_hall_s', 26, 14, 4, 4);   // 西北坊署
-      placeNear('palace_hall_s', 78, 56, 4, 4);   // 东南坊署
-      placeNear('palace_hall_s', 30, 53, 4, 4);   // 市楼（酒池坊市西楼，避开出生视线与南北御街）
+      // ===== 四坊规划（2026-11-29 对称重排）=====
+      // 宫城居北、十字御街分四坊：西北/西南/东南为居民坊（9×9 合院成行成列），
+      // 宫城东侧补一列两座合院；东南坊临街首格作「市楼」（大宅形制）。
+      // 全城只保留两种画风——宫城/城门金瓦宫殿系 + 民居/市楼灰瓦合院系；
+      // 原金瓦配殿坊署（palace_hall_s）贴图 604px 远超 4×4 足迹投影 256px，
+      // 压在民居屋面上显乱，已全部撤除，市坊改由坊门 + 市楼 + 货箱表现。
+      // 民居朝向按坊对称：西半城 se（面朝东）、东半城 sw（面朝西）；
+      // 变体按行三档轮换（基础图 / v2 / v3），同排同款、邻排不同，消除随机镜像感。
+      const HOUSE_VARIANTS = [undefined, 'v2', 'v3'];
+      const putHouse = (gx, gy, facing, row) => {
+        const v = HOUSE_VARIANTS[row % HOUSE_VARIANTS.length];
+        placeNear('house', gx, gy, 9, 9, { facing, ...(v ? { variant: v } : {}) });
+      };
 
-      // ===== 四坊民居（西岐城 9×9 合院；合院成行成列，行列等距） =====
-      // 西北坊：三行两列
-      placeNear('house', 8, 14, 9, 9, { variant: 'lattice', facing: 'sw' });
-      placeNear('house', 17, 14, 9, 9, { variant: 'wood', facing: 'se' });
-      placeNear('house', 8, 24, 9, 9, { variant: 'wood', facing: 'sw' });
-      placeNear('house', 17, 24, 9, 9, { variant: 'lattice', facing: 'se' });
-      placeNear('house', 8, 34, 9, 9, { variant: 'carved', facing: 'sw' });
-      placeNear('house', 17, 34, 9, 9, { variant: 'wood', facing: 'se' });
-      // 西南坊：两列（市坊之西）
-      placeNear('house', 8, 68, 9, 9, { variant: 'wood', facing: 'sw' });
-      placeNear('house', 17, 68, 9, 9, { variant: 'lattice', facing: 'se' });
-      placeNear('house', 18, 78, 9, 9, { variant: 'carved', facing: 'sw' });
-      // 东南坊：两列（市坊之东）
-      placeNear('house', 66, 54, 9, 9, { variant: 'lattice', facing: 'se' });
-      placeNear('house', 78, 64, 9, 9, { variant: 'wood', facing: 'se' });
-      placeNear('house', 66, 66, 9, 9, { variant: 'carved', facing: 'sw' });
+      // ===== 四坊民居（9×9 合院，成行成列、行列等距：列间 3~5 格、行间 3~4 格）=====
+      // 列坐标避开两侧城门城台：西门 gate_keep(4,42,6×12) 占 x4..9、东门(86,42) 占 x86..91，
+      // 故西半城列取 x10/21、东半城列取 x53/66/77（右边界 85，与东门留 1 格）
+      // 西北坊：三行两列（行 y 13 / 24 / 34）
+      for (let r = 0; r < 3; r++) for (const gx of [10, 21]) putHouse(gx, [13, 24, 34][r], 'se', r);
+      // 西南坊：三行两列（行 y 51 / 65 / 78，横巷 y61..63 横穿其间）
+      for (let r = 0; r < 3; r++) for (const gx of [10, 21]) putHouse(gx, [51, 65, 78][r], 'se', r);
+      // 东南坊：三行三列，首格 (53,51) 为市楼
+      for (let r = 0; r < 3; r++) for (const gx of [53, 66, 77]) {
+        if (gx === 53 && r === 0) { putHouse(53, 51, 'sw', 2); continue; }
+        putHouse(gx, [51, 65, 78][r], 'sw', r);
+      }
+      // 宫城东：一列两行（补足居民坊密度，原东御苑位置）
+      for (let r = 0; r < 2; r++) putHouse(66, [16, 28][r], 'sw', r + 1);
 
-      // ===== 三片御苑桑林（商汤桑林祷雨典；黑枯木/黑石只进苑，不再散落全城） =====
-      // 苗床铺夯土（石城中挖出的树床；2026-11-29 地面风格统一：全城铺石，木纹夯土只留苑内）
-      for (const [bx, by, bw, bh] of [[64, 16, 13, 18], [76, 74, 13, 13], [7, 77, 9, 11]]) {
-        rect(bx, by, bw, bh, (x, y) => setT(x, y, 'ground_dirt'));
-      }
-      // 树/石直接定点种在夯土苗床上（tryProp 只收基底件，树床是 dirt 需 prop 直放）
-      // 东御苑（宫城东侧）：桑林 + 黑石 + 篱笆
-      for (const [gx, gy] of [[65, 17], [69, 18], [73, 17], [67, 22], [71, 23], [65, 27], [73, 28], [69, 31]]) {
-        prop('tree', gx, gy, 1, 1, { variant: 'dead' });
-      }
-      for (const [gx, gy] of [[74, 20], [64, 24], [72, 26], [66, 33]]) {
-        prop('rock', gx, gy, 1, 1, { variant: 'dark' });
-      }
-      for (const gx of [65, 68, 71, 74]) tryProp('fence', gx, 15, 2, 1);
-      // 摘星楼桑林（东南坊南）
-      for (const [gx, gy] of [[77, 75], [81, 75], [85, 76], [79, 79], [83, 80], [77, 83], [86, 83], [81, 85]]) {
-        prop('tree', gx, gy, 1, 1, { variant: 'dead' });
-      }
-      for (const [gx, gy] of [[88, 75], [76, 79], [84, 86]]) {
-        prop('rock', gx, gy, 1, 1, { variant: 'dark' });
-      }
-      for (const gx of [77, 80, 83, 86]) tryProp('fence', gx, 73, 2, 1);
-      // 西南妖林（坊市西）
-      for (const [gx, gy] of [[8, 79], [12, 80], [9, 83], [14, 84], [7, 86]]) {
-        prop('tree', gx, gy, 1, 1, { variant: 'dead' });
-      }
-      for (const [gx, gy] of [[15, 79], [8, 86]]) {
-        prop('rock', gx, gy, 1, 1, { variant: 'dark' });
-      }
-      for (const gx of [8, 11, 14]) tryProp('fence', gx, 77, 2, 1);
+      // ===== 御街行道树（2026-11-29）：撤除三片纯黑枯木/黑石御苑——枯木剪影与工笔建筑
+      // 是两种完全不同的画风，是全城最刺眼的冲突源。改为工笔绿树沿御街与横巷成列，
+      // 既填补空地又不与建筑争视觉。
+      for (const gy of [54, 68, 82]) for (const gx of [43, 52]) tryProp('tree', gx, gy, 1, 1, { variant: 'leaf' });
+      for (const gy of [58, 70]) for (const gx of [16, 32, 62, 76]) tryProp('tree', gx, gy, 1, 1, { variant: 'leaf' });
 
-      // ===== 南坊市（市坊）：酒池居坊心、市楼俯瞰横坊街、摊贩沿街两行、
-      // 双坊门分守御街与横坊街（酒池西移避让南北御街） =====
-      rect(38, 53, 7, 5, (x, y) => setT(x, y, 'ground_water'));
-      tryProp('paifang', 62, 52, 3, 3, { facing: 'sw' });   // 东坊门（竖巷东口）
-      tryProp('paifang', 52, 68, 3, 3, { facing: 'sw' });   // 南坊门（横坊街南）
-      for (const [gx, gy] of [[38, 58], [43, 58], [52, 58], [64, 58], [38, 64], [56, 64], [68, 64]]) {
-        tryProp('stall', gx, gy, 2, 2);
-      }
-      for (const [type, gx, gy] of [['stele', 44, 58], ['crate', 42, 64], ['crate', 56, 66], ['crate', 68, 66], ['well', 44, 66], ['stele', 64, 74], ['stele', 32, 66]]) {
+      // ===== 南横巷市坊（2026-11-29）：双坊门 + 酒池 + 少量货箱/井/碑——全部是建筑与
+      // 石作构件，不再使用像素风摊棚（stall 的深木白布棚与工笔建筑是两种画风）。
+      // 市楼已在东南坊首格（大宅形制）俯瞰整条横巷。
+      rect(36, 54, 6, 4, (x, y) => setT(x, y, 'ground_water'));   // 酒池（坊心偏西）
+      // 坊门横跨横巷：canPlace 拒收路面格，这里必须用 prop 强制放置（paifang 中列/中行
+      // 在 prop() 里已登记为 passable 通道，与 core/iso.ts 的 archLane 一致，不会堵路）
+      prop('paifang', 38, 61, 3, 3, { facing: 'sw' });   // 西坊门（横巷西段）
+      prop('paifang', 57, 61, 3, 3, { facing: 'sw' });   // 东坊门（横巷东段）
+      for (const [gx, gy] of [[34, 59], [42, 66], [52, 59], [63, 66]]) tryProp('crate', gx, gy, 1, 1);
+      for (const [type, gx, gy] of [['well', 43, 66], ['well', 42, 55], ['stele', 34, 66], ['stele', 64, 59]]) {
         placeNear(type, gx, gy, 1, type === 'stele' ? 2 : 1);
       }
     },
