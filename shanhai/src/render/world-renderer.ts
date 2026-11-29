@@ -33,6 +33,9 @@ const PROP_TINT: Record<string, number[]> = {
   lantern_post: [0xffffff, 0xf3eee2],
 };
 
+/** 地面变体+亮度抖动启用的城市：工笔砖阵裁切图的大城市启用，防整图单张贴图平铺的重复感 */
+const GROUND_VARIANT_MAPS = new Set(['taoyuan', 'zhaoge']);
+
 /**
  * 精灵缩放档位统一由 CHAR_SCALE_TIER（见 ./scale）派生：
  * 当前 1.00 档 = 实体约 112px，占 900 屏高约 12.4%。锚点仍是脚底 0.94。
@@ -486,9 +489,9 @@ export class WorldRenderer {
       }
       // 地面块变体与微色差：确定性哈希（AI 工笔贴图：草 4 变体 / 石板·土路·水各 2 +
       // 亮度 ±7%），避免整图同一张贴图平铺的重复感；缺变体图时回退基础图或纯色批。
-      // 变体与亮度抖动仅云京启用（本地工笔贴图的防平铺机制）；其余四图走
+      // 变体与亮度抖动对启用城市生效（云京/朝歌，本地工笔贴图的防平铺机制）；其余图走
       // main 手绘线（hw/ 候选），保持 main 原行为（无变体、无 tint）
-      const yunjing = this.map.id === 'taoyuan';
+      const yunjing = GROUND_VARIANT_MAPS.has(this.map.id);
       const gh = (Math.imul(bx, 2654435761) ^ Math.imul(by, 668265263)) >>> 0;
       const GROUND_VARIANTS: Record<string, string[]> = {
         ground_grass: ['a', 'b', 'c', 'd'],
@@ -1240,9 +1243,10 @@ export class WorldRenderer {
           .map((f) => Assets.get(new URL(`/assets/${f}`, location.origin).href) as Texture | undefined)
           .filter((t): t is Texture => !!t);
         if (name === 'walk' && list.length === 4) {
-          // —— walk 步态净化 ——（远端 main 修复：只留 f0/f2 迈步帧，fps 7 同步移速）
-          list = [list[0], list[2]];
-          anims = { ...anims, walk: { ...anims.walk, fps: 7 } };
+          // —— 步态修复（2026-11-29）：恢复完整 4 帧迈步序列（f0 迈左 / f1 过渡 / f2 迈右 / f3 过渡），
+          // fps 11 与移速 200px/s 对齐——一个步态周期 ≈ 70px ≈ 1.1 格。
+          // 旧的「只留 f0/f2」净化没有过渡帧，两帧站姿交替 + 持续平移，跑起来读成滑步。
+          anims = { ...anims, walk: { ...anims.walk, fps: 11 } };
         }
         frames[name] = list;
       }

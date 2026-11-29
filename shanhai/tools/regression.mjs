@@ -787,7 +787,7 @@ test('五图等距规格各自按格网推导；卷轴常量只留给旧素材�
   ok(world.WORLD_MAPS.difu.npc?.name === '妲己', '地府孟婆已注册');
 });
 
-test('云京：128×128 城制样板 / 闭合城墙四门 / 中心鼓楼 / 四坊密度三档尺度', () => {
+test('云京：128×128 城制样板 / 闭合宫墙四门 / 四坊密度三档尺度', () => {
   const m = world.WORLD_MAPS.taoyuan;
   eq(m.w, 8192, '云京宽 = (128+128)*32');
   eq(m.h, 4096, '云京高 = (128+128)*16');
@@ -811,33 +811,35 @@ test('云京：128×128 城制样板 / 闭合城墙四门 / 中心鼓楼 / 四�
   const count = (t) => layout.items.filter((i) => i.type === t).length;
   const pick = (t) => layout.items.filter((i) => i.type === t);
 
-  // —— 参考图制式：城墙闭合 / 四门 6 格城台门楼 / 四角角台 + 角楼 ——
-  const wallSegs = count('city_wall_u6') + count('city_wall_u2') + count('city_wall_v6') + count('city_wall_v2');
-  ok(wallSegs >= 60, `城墙段 ${wallSegs} 件（6 格 ${count('city_wall_u6') + count('city_wall_v6')} + 2 格 ${count('city_wall_u2') + count('city_wall_v2')}）`);
-  ok(count('city_wall_u6') > 0 && count('city_wall_v6') > 0, '直段 u/v 两向都用到美术模块');
-  eq(count('city_wall_corner'), 4, '四角转角构件（朱红角台）');
+  // —— 参考图制式：宫墙闭合（2026-11-29 风格统一：红砖平涂 city_wall 全系让位工笔宫墙）/
+  //    四门 6 格城台门楼 / 四角角台 ——
+  const wallSegs = count('palace_wall_u6') + count('palace_wall_u2') + count('palace_wall_v6') + count('palace_wall_v2');
+  ok(wallSegs >= 60, `宫墙段 ${wallSegs} 件（6 格 ${count('palace_wall_u6') + count('palace_wall_v6')} + 2 格 ${count('palace_wall_u2') + count('palace_wall_v2')}）`);
+  ok(count('city_wall_u6') + count('city_wall_v6') + count('city_wall_u2') + count('city_wall_v2') + count('city_wall_corner') === 0,
+    '红砖平涂旧城墙（city_wall 全系）已全部让位宫墙工笔系');
+  ok(count('palace_wall_u6') > 0 && count('palace_wall_v6') > 0, '直段 u/v 两向都用到宫墙美术模块');
   eq(count('gate_keep'), 4, '四向城门各一座城台门楼（灰白城台 + 朱红券洞 + 黄瓦门楼，12×6 等比放大版）');
   const gateSet = new Set(pick('gate_keep').map((g) => `${g.gx},${g.gy},${iso.isoSize(g).w}x${iso.isoSize(g).h}`));
   ok(gateSet.has('58,5,12x6'), '北门城台 (58,5,12×6) 与 (62,3) 出口路牌同轴，玩法坐标不变');
   ok(gateSet.has('58,121,12x6') && gateSet.has('5,58,6x12') && gateSet.has('121,58,6x12'),
     '南（58,121,12×6）/ 西（5,58,6×12）/ 东（121,58,6×12）门城台各自对准主街');
-  ok(iso.ISO_TYPES.gate_keep.height > iso.ISO_TYPES.city_wall_u6.height,
-    '城台门楼标高高于城墙（含台上门楼）');
+  ok(iso.ISO_TYPES.gate_keep.height > iso.ISO_TYPES.palace_wall_u6.height,
+    '城台门楼标高高于宫墙（含台上门楼）');
   eq(count('gate_arch'), 0, '旧 3 格窄券洞城门不再作为城门使用（贴图保留给牌坊）');
   eq(count('city_gate_wide') + count('city_gate_wide_v') + count('city_gate_tower'), 0,
     '旧宽城门楼（10×3）已全部移除');
   eq(count('palace_corner'), 8, '四角角楼 4 座（城墙角）+ 宫城四角楼 4 座');
-  // 2026-11-16 差异化建筑：钟楼移驻西北市集坊作地标（不再占宫城中心），
-  // 原「中心鼓楼已删除」语义演进为「宫城中心无钟楼、坊间有 1 座」
-  eq(count('bell_tower'), 1, '钟楼 1 座（西北市集坊地标，非宫城中心）');
-  ok(pick('bell_tower').every((b) => b.gx < 38 && b.gy < 38), '钟楼位于西北市集坊（不占宫城中心）');
-  eq(count('hall'), 2, '庙署正殿 2 座（东北灰瓦 hall + 西南青石殿 hall/stone）');
+  // 2026-11-29 风格统一：青瓦钟楼/庙署大殿让位工笔配殿（palace_hall_s），
+  // 原「钟楼 1 座 + 庙署大殿 2 座」语义演进为「工笔配殿 5 座（宫城 2 + 市楼 1 + 市殿 2）」
+  eq(count('bell_tower'), 0, '青瓦钟楼已让位工笔配殿（画风统一）');
+  eq(count('hall'), 0, '青灰瓦大殿已让位工笔配殿（画风统一）');
+  eq(count('palace_hall_s'), 5, '工笔配殿 5 座（宫城 2 + 西北市楼 1 + 东北/西南市殿 2）');
   ok(count('house') <= 26, `差异化建筑替换后合院减量（${count('house')} 座）`);
   // 功能建筑不得压窄带道路（与 [17] 一致）
-  for (const b of [...pick('bell_tower'), ...pick('hall')]) {
+  for (const b of pick('palace_hall_s')) {
     ok(iso.isoSize(b).w <= 7, `地标足迹不过大 ${b.type}`);
   }
-  for (const b of [...pick('house'), ...pick('house_large'), ...pick('hall')]) {
+  for (const b of [...pick('house'), ...pick('house_large'), ...pick('palace_hall_s')]) {
     ok(b.gx >= 7 && b.gy >= 7 && b.gx + iso.isoSize(b).w <= 121 && b.gy + iso.isoSize(b).h <= 121,
       `房屋不得贴边/入墙: ${b.type} (${b.gx},${b.gy})`);
   }
@@ -851,15 +853,24 @@ test('云京：128×128 城制样板 / 闭合城墙四门 / 中心鼓楼 / 四�
   ok(pick('pagoda').length === 1, '白塔 1 座（宫城一侧）');
   ok(iso.ISO_TYPES.pagoda.height > iso.ISO_TYPES.palace_hall.height, '白塔为全城制高点');
   ok(pick('palace_gate').length === 1, '南面宫门 1 座');
-  // 宫墙回归（AI 工笔朱红宫墙金琉璃帽）：北 6+南 4+东西各 6 = 22 段；
+  // 宫墙回归（AI 工笔朱红宫墙金琉璃帽）：宫城 22 段闭合不变；
+  // 2026-11-29 风格统一后，外城墙环（80 段）也改用工笔宫墙系，全城合计 102 段。
   // 南墙接宫门镜像贴图两端（基座剪影跨 u57.9..69.25）：
   // 西段 46..57 = 2×u6，东段 70..81 = 2×u6（2026-11-16 去 u2：墙身 127px 与 u6 的 211px
   // 差 84px 导致墙帽错位，改纯 u6 等高连续）
-  eq(count('palace_wall_u6') + count('palace_wall_u2') + count('palace_wall_v6') + count('palace_wall_v2'), 22,
-    '工笔宫墙 22 段四边闭合（北6 u6 / 南4 u6 / 东西各6 v6，墙帽等高）');
-  eq(count('palace_wall_u6'), 10, '北墙 6 段 + 南墙 4 段 u6');
-  eq(count('palace_wall_u2'), 0, '矮 u2 段已移除（避免与 u6 墙帽错位）');
-  eq(count('palace_wall_v6'), 12, '东西墙各 6 段 v6');
+  const pwAll = [...pick('palace_wall_u6'), ...pick('palace_wall_u2'), ...pick('palace_wall_v6'), ...pick('palace_wall_v2')];
+  const inPalace = (w) => w.gx >= 44 && w.gx <= 84 && w.gy >= 44 && w.gy <= 84;
+  const pwPalace = pwAll.filter(inPalace);
+  const pwCity = pwAll.filter((w) => !inPalace(w));
+  eq(pwPalace.length, 22, '宫城工笔宫墙 22 段四边闭合（北6 u6 / 南4 u6 / 东西各6 v6，墙帽等高）');
+  eq(pwPalace.filter((w) => w.type === 'palace_wall_u6').length, 10, '宫城北墙 6 段 + 南墙 4 段 u6');
+  eq(pwPalace.filter((w) => w.type === 'palace_wall_u2').length, 0, '宫城矮 u2 段已移除（避免与 u6 墙帽错位）');
+  eq(pwPalace.filter((w) => w.type === 'palace_wall_v6').length, 12, '宫城东西墙各 6 段 v6');
+  // 外城墙环（2026-11-29 风格统一后与宫城同系）：32 u6 + 32 v6 + 8 u2 + 8 v2 = 80 段，全部贴四条墙带
+  eq(pwCity.length, 80, `外城墙环 80 段（实际 ${pwCity.length}）`);
+  ok(pwCity.every((w) => (w.type === 'palace_wall_u6' || w.type === 'palace_wall_u2')
+      ? w.gy === 5 || w.gy === 121
+      : w.gx === 5 || w.gx === 121), '外城墙段全部贴北/南（u 向）或西/东（v 向）墙带');
   // 无缝墙段（2026-11-16 用户反馈墙面不平整）：u6/v6 右端翘檐端头已裁齐，
   // 多段拼接墙帽连续；用 PNG alpha 检查最右列为空（端头已去），且 json 标注 seam_note
   for (const name of ['palace_wall_u6', 'palace_wall_v6']) {
@@ -890,9 +901,11 @@ test('云京：128×128 城制样板 / 闭合城墙四门 / 中心鼓楼 / 四�
     .flatMap((w) => Array.from({ length: iso.isoSize(w).w }, (_, i) => w.gx + i));
   ok(southWallCells.every((x) => x < 58 || x >= 69),
     `南墙墙段不进入宫门贴图覆盖区 u58..68（实际 ${southWallCells.join(',')}）`);
-  // 配殿南移到庭院两侧（用户反馈摆放不合理：旧 (50,50)/(74,50) 被角楼/主殿檐角压住）
-  const sideHalls = pick('palace_hall_s');
+  // 配殿南移到庭院两侧（用户反馈摆放不合理：旧 (50,50)/(74,50) 被角楼/主殿檐角压住）；
+  // 宫城外另有 3 座工笔配殿（西北市楼 1 + 东北/西南市殿 2，2026-11-29 风格统一）
+  const sideHalls = pick('palace_hall_s').filter(inPalace);
   ok(sideHalls.every((h) => h.gy >= 70), `配殿位于庭院南部（${sideHalls.map((h) => `${h.gx},${h.gy}`).join(' / ')}）`);
+  eq(pick('palace_hall_s').length - sideHalls.length, 3, '宫城外工笔配殿 3 座（市楼/市殿，画风统一替换钟楼与大殿）');
   // 白塔脱离西墙（旧 (46,68) 足迹贴墙被墙段穿插）：距西墙 ≥2 格
   const pag = pick('pagoda')[0];
   ok(pag && pag.gx >= 48 && pag.gy <= 66, `白塔位于西北水园、不贴墙（${pag.gx},${pag.gy}）`);
@@ -909,7 +922,7 @@ test('云京：128×128 城制样板 / 闭合城墙四门 / 中心鼓楼 / 四�
     if (cx < 64 && cy >= 64) return 'temple';
     return 'garden';
   };
-  const BUILDING = new Set(['house', 'house_large', 'hall']);
+  const BUILDING = new Set(['house', 'house_large', 'hall', 'palace_hall_s']);
   const byRegion = { market: 0, residence: 0, temple: 0, garden: 0 };
   for (const it of layout.items) if (BUILDING.has(it.type)) byRegion[regionOf(it)]++;
   const totalBuildings = byRegion.market + byRegion.residence + byRegion.temple + byRegion.garden;
@@ -1336,7 +1349,7 @@ test('四景路网与地标各具特色，不再共用十字广场 / 中心券�
   eq(new Set(mixes).size, 28, '二十八图地表铺装组合互不相同');
   for (const id of ISO_REGIONS) {
     eq(countType(id, 'gate_arch'), 0, `${id} 不再摆统一中心券门`);
-    ok(countType(id, 'hall') >= 1, `${id} 有专属大殿地标`);
+    ok(countType(id, 'hall') >= 1 || countType(id, 'palace_hall') >= 1, `${id} 有专属大殿地标`);
   }
   ok(countType('wild_heifeng', 'tree') > countType('wild_heifeng', 'rock') * 1.5, '青崖山道：林海');
   eq(countType('wild_heifeng', 'paifang'), 4, '青崖山道：四山口各一牌坊');
