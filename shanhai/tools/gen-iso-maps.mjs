@@ -268,7 +268,7 @@ const THEMES = [
       spawns: [{ gx: 40, gy: 90, group: ['daji'] }],
 exits: [
 { gx: 40, gy: 1, to: 'wild_luanzang', toGx: 73, toGy: 126, label: '黄泉鬼渡' },
-{ gx: 1, gy: 40, to: 'zhaoge', toGx: 94, toGy: 48, label: '朝歌城' },
+{ gx: 1, gy: 40, to: 'zhaoge', toGx: 127, toGy: 64, label: '朝歌城' },
 { gx: 78, gy: 48, to: 'nvwagong', toGx: 86, toGy: 44, label: '女娲宫' },
 { gx: 78, gy: 48, to: 'mianchi', toGx: 70, toGy: 1, label: '渑池县' },
 ],
@@ -562,98 +562,118 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
 
   {
     id: 'zhaoge', name: '朝歌城', seed: 20261133,
-    cols: 96, rows: 96,
-    base: 'ground_stone', signature: 'occupied-capital',
-    tagline: '商都妖城 · 鹿台宫阙 · 酒池肉林坊市',
-    treeVariant: 'dead', rockVariant: 'dark', bridgeVariant: 'dark',
+    cols: 128, rows: 128,
+    // 2026-12-01 扩图 96→128：用户反馈"地图太小、建筑太密集"。全城按中心放大 1/3，
+    // 民居行列间距 2~3 格 → 5~14 格；保持参考图风格：草绿基底 + 石板路网 + 御河三桥 + 官署楼阁区
+    base: 'ground_grass', signature: 'occupied-capital',
+    tagline: '商都妖城 · 鹿台宫阙 · 御河坊市',
+    treeVariant: 'pine', rockVariant: 'moss', bridgeVariant: 'default',
     // 帝京全城夯土 + 石板御街;植被只进御苑桑林(黑色枯木/黑石不再散落全城)
     decoDensity: 0, lampStep: 8,
     deco: [['tree', 1]],
     anchors: {
       spawns: [],
       exits: [
-        { gx: 46, gy: 1, to: 'nvwagong', toGx: 44, toGy: 86, label: '女娲宫' },
-        { gx: 50, gy: 1, to: 'jizhou', toGx: 86, toGy: 52, label: '冀州' },
-        { gx: 94, gy: 48, to: 'difu', toGx: 1, toGy: 40, label: '朝歌 · 鹿台' },
-        { gx: 48, gy: 94, to: 'zhaixinglou', toGx: 1, toGy: 48, label: '摘星楼' },
-        { gx: 1, gy: 48, to: 'mianchi', toGx: 102, toGy: 48, label: '渑池县' },
+        { gx: 62, gy: 1, to: 'nvwagong', toGx: 44, toGy: 86, label: '女娲宫' },
+        { gx: 66, gy: 1, to: 'jizhou', toGx: 86, toGy: 52, label: '冀州' },
+        { gx: 127, gy: 64, to: 'difu', toGx: 1, toGy: 40, label: '朝歌 · 鹿台' },
+        { gx: 64, gy: 127, to: 'zhaixinglou', toGx: 1, toGy: 48, label: '摘星楼' },
+        { gx: 1, gy: 64, to: 'mianchi', toGx: 102, toGy: 48, label: '渑池县' },
       ],
-      npc: { gx: 48, gy: 44, name: '比干' },
+      npc: { gx: 64, gy: 58, name: '比干' },
     },
     build(c) {
       const { line, rect, setT, prop, tryProp, placeNear } = c;
 
       // ===== 路网（石板御街；建筑一律走 tryProp/placeNear 自动避让路面与预留区） =====
-      // 四门归中（2026-11-29）：北主门(48) / 东鹿台门(48) / 西渑池门(48) / 南摘星楼门(48)，
+      // 四门归中（2026-12-01 扩图）：北主门(64) / 东鹿台门(64) / 西渑池门(64) / 南摘星楼门(64)，
       // 东西大御道横贯（西门 ⇄ 东门），南北御道纵贯（北门 → 宫城 → 比干 → 南门）
       // 北环城路（主门 ⇄ 东环）
-      line([[24, 10], [80, 10]], 5, 'ground_stone');
+      line([[28, 12], [112, 12]], 5, 'ground_stone');
       // 主门御街（北主门 → 环城路；门洞下女娲宫/冀州双路牌并立）
-      line([[48, 1], [48, 10]], 8, 'ground_stone');
+      line([[64, 1], [64, 12]], 8, 'ground_stone');
       // 东环（北环 → 东西大御道）
-      line([[80, 10], [80, 48]], 5, 'ground_stone');
+      line([[112, 12], [112, 64]], 5, 'ground_stone');
       // 东西大御道（西渑池门 ⇄ 东鹿台门，贯穿全城）
-      line([[1, 48], [94, 48]], 6, 'ground_stone');
+      line([[1, 64], [127, 64]], 6, 'ground_stone');
       // 南北御街（宫城正门 → 比干 → 南坊 → 南摘星楼门）
-      line([[48, 38], [48, 94]], 6, 'ground_stone');
-      // 南坊横巷（2026-11-29 四坊对称重排）：贯通东西两墙，把南半城等分为上下两带，
-      // 原「横坊街 + 双竖巷」的碎片化路网会让民居散点、市坊无街可依，改为一条主巷
-      line([[6, 62], [88, 62]], 3, 'ground_stone');
+      line([[64, 42], [64, 127]], 6, 'ground_stone');
+      // 南坊横巷：贯通东西两墙，把南半城等分为上下两带
+      line([[6, 80], [121, 80]], 3, 'ground_stone');
       const fillU = (gy, gaps) => {
-        for (let x = 6; x < 90;) {
+        for (let x = 6; x < 122;) {
           const g = gaps.find(([a, b]) => x <= b && x + 5 >= a);
           if (g) { x = g[1] + 1; continue; }
-          if (x + 6 <= 90) { prop('palace_wall_u6', x, gy, 6, 2); x += 6; }
+          if (x + 6 <= 122) { prop('palace_wall_u6', x, gy, 6, 2); x += 6; }
           else { prop('palace_wall_u2', x, gy, 2, 2); x += 2; }
         }
       };
       const fillV = (gx, gaps) => {
-        for (let y = 6; y < 90;) {
+        for (let y = 6; y < 122;) {
           const g = gaps.find(([a, b]) => y <= b && y + 5 >= a);
           if (g) { y = g[1] + 1; continue; }
-          if (y + 6 <= 90) { prop('palace_wall_v6', gx, y, 2, 6); y += 6; }
+          if (y + 6 <= 122) { prop('palace_wall_v6', gx, y, 2, 6); y += 6; }
           else { prop('palace_wall_v2', gx, y, 2, 2); y += 2; }
         }
       };
-      fillU(4, [[42, 53]]);
-      fillU(90, [[42, 53]]);
-      fillV(4, [[42, 53]]);
-      fillV(90, [[42, 53]]);
+      fillU(4, [[57, 69]]);
+      fillU(122, [[57, 69]]);
+      fillV(4, [[57, 69]]);
+      fillV(122, [[57, 69]]);
       prop('palace_corner', 4, 4, 2, 2);
-      prop('palace_corner', 90, 4, 2, 2);
-      prop('palace_corner', 4, 90, 2, 2);
-      prop('palace_corner', 90, 90, 2, 2);
-      // 四门归中：N 主门/S 摘星楼门（sw 原版）、W 渑池门/E 鹿台门（se 镜像）。
-      // 2026-11-29 风格统一：去掉暖赭 tint，城台回到贴图原本的中性石灰，与宫墙台基同色系
-      prop('gate_keep', 42, 4, 12, 6, { facing: 'sw' });
-      prop('gate_keep', 42, 90, 12, 6, { facing: 'sw' });
-      prop('gate_keep', 4, 42, 6, 12, { facing: 'se' });
-      prop('gate_keep', 86, 42, 6, 12, { facing: 'se' });
+      prop('palace_corner', 122, 4, 2, 2);
+      prop('palace_corner', 4, 122, 2, 2);
+      prop('palace_corner', 122, 122, 2, 2);
+      // 四门归中：N 主门/S 摘星楼门（sw 原版）、W 渑池门/E 鹿台门（se 镜像）；中性石灰城台
+      prop('gate_keep', 58, 4, 12, 6, { facing: 'sw' });
+      prop('gate_keep', 58, 122, 12, 6, { facing: 'sw' });
+      prop('gate_keep', 4, 58, 6, 12, { facing: 'se' });
+      prop('gate_keep', 118, 58, 6, 12, { facing: 'se' });
 
       // ===== 鹿台宫城（北城中央）：宫墙环 + 汉白玉广场 + 太和殿式主殿 + 双配殿 + 白塔 =====
-      rect(36, 18, 26, 20, (x, y) => setT(x, y, 'ground_marble'));
-      for (let x = 36; x < 62; x += 6) prop('palace_wall_u6', x, 16, 6, 2);
-      prop('palace_wall_u2', 60, 16, 2, 2);
-      prop('palace_wall_u6', 36, 38, 6, 2);
-      prop('palace_wall_u2', 42, 38, 2, 2);
-      prop('palace_wall_u2', 44, 38, 2, 2);
-      prop('palace_wall_u6', 50, 38, 6, 2);
-      prop('palace_wall_u6', 56, 38, 6, 2);
-      for (const gx of [34, 62]) {
-        for (let y = 18; y < 38; y += 6) prop('palace_wall_v6', gx, y, 2, 6);
-        prop('palace_wall_v2', gx, 36, 2, 2);
+      rect(52, 22, 26, 20, (x, y) => setT(x, y, 'ground_marble'));
+      for (let x = 52; x <= 70; x += 6) prop('palace_wall_u6', x, 20, 6, 2);
+      prop('palace_wall_u2', 76, 20, 2, 2);
+      prop('palace_wall_u6', 52, 42, 6, 2);
+      prop('palace_wall_u2', 58, 42, 2, 2);
+      prop('palace_wall_u2', 60, 42, 2, 2);
+      prop('palace_wall_u6', 66, 42, 6, 2);
+      prop('palace_wall_u6', 72, 42, 6, 2);
+      for (const gx of [50, 78]) {
+        for (let y = 22; y <= 34; y += 6) prop('palace_wall_v6', gx, y, 2, 6);
+        prop('palace_wall_v2', gx, 40, 2, 2);
       }
-      prop('palace_corner', 34, 16, 2, 2);
-      prop('palace_corner', 62, 16, 2, 2);
-      prop('palace_corner', 34, 38, 2, 2);
-      prop('palace_corner', 62, 38, 2, 2);
-      prop('palace_gate', 46, 38, 4, 2, { facing: 'sw' });
-      prop('palace_hall', 43, 20, 10, 10);
-      prop('palace_hall_s', 36, 26, 4, 4);
-      prop('palace_hall_s', 55, 26, 4, 4);
-      prop('pagoda', 57, 18, 3, 3);
-      // 宫前广场（汉白玉）：宫门 → 东西大御道之间，填住原北城中央的大片空石板
-      rect(36, 40, 26, 5, (x, y) => setT(x, y, 'ground_marble'));
+      prop('palace_corner', 50, 20, 2, 2);
+      prop('palace_corner', 78, 20, 2, 2);
+      prop('palace_corner', 50, 42, 2, 2);
+      prop('palace_corner', 78, 42, 2, 2);
+      prop('palace_gate', 62, 42, 4, 2, { facing: 'sw' });
+      prop('palace_hall', 59, 24, 10, 10);
+      prop('palace_hall_s', 52, 28, 4, 4);
+      prop('palace_hall_s', 72, 28, 4, 4);
+      prop('pagoda', 73, 22, 3, 3);
+      // 宫前广场（汉白玉）：宫门 → 东西大御道之间
+      rect(52, 44, 26, 6, (x, y) => setT(x, y, 'ground_marble'));
+      // 宫前广场松柏列植（参考图广场行道树）+ 殿角置石
+      // marble 广场非 base 地面，canPlace 拒收 → 构件用 prop 强制放置
+      for (const gx of [54, 58, 70, 74]) prop('tree', gx, 45, 1, 1, { variant: 'pine' });
+      for (const gx of [54, 58, 70, 74]) prop('tree', gx, 48, 1, 1, { variant: 'pine' });
+      prop('rock', 53, 46, 1, 1, { variant: 'moss' });
+      prop('rock', 75, 46, 1, 1, { variant: 'moss' });
+
+      // ===== 官署楼阁区：宫城东侧，青瓦鼓楼 + 灰瓦大殿 =====
+      // bell_tower（三层青瓦鼓楼 7×7）+ hall（灰瓦重檐大殿 6×6 + 汉白玉台基）。
+      // 广场为 marble（非 base），全部构件 prop 强制放置；坐标避开东环路 x110..114
+      rect(84, 20, 26, 28, (x, y) => setT(x, y, 'ground_marble'));
+      prop('bell_tower', 86, 22, 7, 7);
+      prop('hall', 94, 34, 6, 6);
+      // 广场四周松柏行植 + 太湖石点缀（参考图官署区绿化密度）
+      for (const gx of [85, 89, 97, 105]) {
+        prop('tree', gx, 20, 1, 1, { variant: 'pine' });
+        prop('tree', gx, 47, 1, 1, { variant: 'pine' });
+      }
+      for (let y = 22; y <= 46; y += 4) prop('tree', 109, y, 1, 1, { variant: 'pine' });
+      for (const [gx, gy] of [[97, 26], [95, 45], [84, 30]]) prop('rock', gx, gy, 1, 1, { variant: 'moss' });
 
       // ===== 四坊规划（2026-11-29 对称重排）=====
       // 宫城居北、十字御街分四坊：西北/西南/东南为居民坊（9×9 合院成行成列），
@@ -669,37 +689,61 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
         placeNear('house', gx, gy, 9, 9, { facing, ...(v ? { variant: v } : {}) });
       };
 
-      // ===== 四坊民居（9×9 合院，成行成列、行列等距：列间 3~5 格、行间 3~4 格）=====
-      // 列坐标避开两侧城门城台：西门 gate_keep(4,42,6×12) 占 x4..9、东门(86,42) 占 x86..91，
-      // 故西半城列取 x10/21、东半城列取 x53/66/77（右边界 85，与东门留 1 格）
-      // 西北坊：三行两列（行 y 13 / 24 / 34）
-      for (let r = 0; r < 3; r++) for (const gx of [10, 21]) putHouse(gx, [13, 24, 34][r], 'se', r);
-      // 西南坊：三行两列（行 y 51 / 65 / 78，横巷 y61..63 横穿其间）
-      for (let r = 0; r < 3; r++) for (const gx of [10, 21]) putHouse(gx, [51, 65, 78][r], 'se', r);
-      // 东南坊：三行三列，首格 (53,51) 为市楼
-      for (let r = 0; r < 3; r++) for (const gx of [53, 66, 77]) {
-        if (gx === 53 && r === 0) { putHouse(53, 51, 'sw', 2); continue; }
-        putHouse(gx, [51, 65, 78][r], 'sw', r);
+      // ===== 四坊民居（9×9 合院，成行成列；2026-12-01 扩图：行列间距 2~3 格 → 5~14 格）=====
+      // 列坐标避开两侧城门城台：西门 gate_keep(4,58) 占 x4..9、东门(118,58) 占 x118..123。
+      // 西半城列 x10/24/38、东半城列 x53/67/81/95；西北坊行 y16/30/44，
+      // 南半城行 y68/84/102（横巷 y79..81、御河 y96..98 穿插其间）
+      // 西北坊：三行三列
+      for (let r = 0; r < 3; r++) for (const gx of [10, 24, 38]) putHouse(gx, [16, 30, 44][r], 'se', r);
+      // 西南坊：三行三列
+      for (let r = 0; r < 3; r++) for (const gx of [10, 24, 38]) putHouse(gx, [68, 84, 102][r], 'se', r);
+      // 东南坊：三行四列，首格 (53,68) 为市楼
+      for (let r = 0; r < 3; r++) for (const gx of [53, 67, 81, 95]) {
+        if (gx === 53 && r === 0) { putHouse(53, 68, 'sw', 2); continue; }
+        putHouse(gx, [68, 84, 102][r], 'sw', r);
       }
-      // 宫城东：一列两行（补足居民坊密度，原东御苑位置）
-      for (let r = 0; r < 2; r++) putHouse(66, [16, 28][r], 'sw', r + 1);
 
-      // ===== 御街行道树（2026-11-29）：撤除三片纯黑枯木/黑石御苑——枯木剪影与工笔建筑
-      // 是两种完全不同的画风，是全城最刺眼的冲突源。改为工笔绿树沿御街与横巷成列，
-      // 既填补空地又不与建筑争视觉。
-      for (const gy of [54, 68, 82]) for (const gx of [43, 52]) tryProp('tree', gx, gy, 1, 1, { variant: 'leaf' });
-      for (const gy of [58, 70]) for (const gx of [16, 32, 62, 76]) tryProp('tree', gx, gy, 1, 1, { variant: 'leaf' });
+      // ===== 御河：南坊中段横贯运河 + 三座三孔石桥 =====
+      // 河道 y96..98（西南/东南坊第二行 y84..92 与第三行 y102..110 之间），东西两端贴内墙 x6..121。
+      rect(6, 96, 116, 3, (x, y) => setT(x, y, 'ground_water'));
+      // 石桥 3×5（桥面全部格可穿行）：主桥在南北御街（x61..67）中线上，另两座方便坊间南北通行
+      prop('bridge', 63, 94, 3, 5);
+      prop('bridge', 23, 94, 3, 5);
+      prop('bridge', 80, 94, 3, 5);
+      // 桥头石灯与置石（参考图桥头绿化小品）
+      for (const [gx, gy] of [[61, 92], [67, 92], [61, 102], [67, 102]]) {
+        tryProp('lantern_post', gx, gy, 1, 1);
+      }
+      for (const [gx, gy] of [[21, 92], [84, 92], [21, 102], [84, 102]]) {
+        tryProp('rock', gx, gy, 1, 1, { variant: 'moss' });
+      }
+      // 河岸柳树行（leaf 树贴河缘，参考图河岸密植）
+      for (let x = 8; x < 120; x += 4) {
+        tryProp('tree', x, 93, 1, 1, { variant: 'leaf' });
+        tryProp('tree', x, 101, 1, 1, { variant: 'leaf' });
+      }
 
-      // ===== 南横巷市坊（2026-11-29）：双坊门 + 酒池 + 少量货箱/井/碑——全部是建筑与
-      // 石作构件，不再使用像素风摊棚（stall 的深木白布棚与工笔建筑是两种画风）。
-      // 市楼已在东南坊首格（大宅形制）俯瞰整条横巷。
-      rect(36, 54, 6, 4, (x, y) => setT(x, y, 'ground_water'));   // 酒池（坊心偏西）
+      // ===== 御街行道松柏（参考图行道树）：东西大御道两侧成行，御街两缘列植 =====
+      for (let x = 8; x < 120; x += 6) {
+        tryProp('tree', x, 58, 1, 1, { variant: 'pine' });
+        tryProp('tree', x, 69, 1, 1, { variant: 'pine' });
+      }
+      for (let y = 84; y < 120; y += 5) {
+        tryProp('tree', 58, y, 1, 1, { variant: 'pine' });
+        tryProp('tree', 70, y, 1, 1, { variant: 'pine' });
+      }
+      for (const gy of [58, 88]) for (const gx of [32, 50, 78, 96]) tryProp('tree', gx, gy, 1, 1, { variant: 'leaf' });
+
+      // ===== 南横巷市坊：双坊门 + 酒池 + 少量货箱/井/碑——全部是建筑与石作构件。
+      // 市楼在东南坊首格（大宅形制）俯瞰整条横巷。
+      // 酒池夹在西南坊第三列（x38..46）与市楼（x53..61）之间：x47..51
+      rect(47, 74, 5, 4, (x, y) => setT(x, y, 'ground_water'));
       // 坊门横跨横巷：canPlace 拒收路面格，这里必须用 prop 强制放置（paifang 中列/中行
       // 在 prop() 里已登记为 passable 通道，与 core/iso.ts 的 archLane 一致，不会堵路）
-      prop('paifang', 38, 61, 3, 3, { facing: 'sw' });   // 西坊门（横巷西段）
-      prop('paifang', 57, 61, 3, 3, { facing: 'sw' });   // 东坊门（横巷东段）
-      for (const [gx, gy] of [[34, 59], [42, 66], [52, 59], [63, 66]]) tryProp('crate', gx, gy, 1, 1);
-      for (const [type, gx, gy] of [['well', 43, 66], ['well', 42, 55], ['stele', 34, 66], ['stele', 64, 59]]) {
+      prop('paifang', 44, 79, 3, 3, { facing: 'sw' });   // 西坊门（横巷西段）
+      prop('paifang', 70, 79, 3, 3, { facing: 'sw' });   // 东坊门（横巷东段）
+      for (const [gx, gy] of [[42, 77], [50, 84], [60, 77], [78, 84]]) tryProp('crate', gx, gy, 1, 1);
+      for (const [type, gx, gy] of [['well', 52, 84], ['well', 50, 73], ['stele', 40, 84], ['stele', 76, 77]]) {
         placeNear(type, gx, gy, 1, type === 'stele' ? 2 : 1);
       }
     },
@@ -716,7 +760,7 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
     anchors: {
       spawns: [],
       exits: [
-        { gx: 44, gy: 86, to: 'zhaoge', toGx: 46, toGy: 1, label: '朝歌城' },
+        { gx: 44, gy: 86, to: 'zhaoge', toGx: 62, toGy: 1, label: '朝歌城' },
         { gx: 86, gy: 44, to: 'difu', toGx: 78, toGy: 48, label: '朝歌 · 鹿台' },
       ],
       npc: { gx: 44, gy: 40, name: '女娲娘娘' },
@@ -1166,7 +1210,7 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       ],
       exits: [
         { gx: 1, gy: 44, to: 'sishuiguan', toGx: 94, toGy: 44, label: '汜水关' },
-        { gx: 102, gy: 48, to: 'zhaoge', toGx: 1, toGy: 48, label: '朝歌城' },
+        { gx: 102, gy: 48, to: 'zhaoge', toGx: 1, toGy: 64, label: '朝歌城' },
         { gx: 70, gy: 1, to: 'difu', toGx: 78, toGy: 48, label: '朝歌 · 鹿台' },
       ],
     },
@@ -1208,7 +1252,7 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       spawns: [],
       exits: [
         { gx: 44, gy: 1, to: 'beihai', toGx: 56, toGy: 78, label: '北海' },
-        { gx: 86, gy: 52, to: 'zhaoge', toGx: 50, toGy: 1, label: '朝歌城' },
+        { gx: 86, gy: 52, to: 'zhaoge', toGx: 66, toGy: 1, label: '朝歌城' },
         { gx: 1, gy: 52, to: 'yanshan', toGx: 1, toGy: 44, label: '燕山' },
       ],
       npc: { gx: 48, gy: 44, name: '苏护' },
@@ -1394,7 +1438,7 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
         { gx: 36, gy: 26, group: ['zhouwang'] },
       ],
       exits: [
-        { gx: 1, gy: 48, to: 'zhaoge', toGx: 48, toGy: 94, label: '朝歌城' },
+        { gx: 1, gy: 48, to: 'zhaoge', toGx: 64, toGy: 127, label: '朝歌城' },
         { gx: 70, gy: 52, to: 'chentangguan', toGx: 1, toGy: 36, label: '陈塘关' },
       ],
     },

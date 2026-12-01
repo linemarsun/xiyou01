@@ -1228,7 +1228,9 @@ test('一景一制：五图各有独立格网，尺寸/形状参考云京但互�
     ok(m.h >= 4096 * 0.6 && m.h <= 4096, `${m.name} 高 ${m.h} 与云京同量级`);
     shapes.add(`${g.cols}x${g.rows}`);
   }
-  eq(shapes.size, 30, `三十张图的格网形状互不相同（${[...shapes].join(' / ')}）`);
+  // 2026-12-01 朝歌扩图 96×96 → 128×128，与西岐云京同级同规格（两座帝京 8192×4096），
+  // 其余 28 图形状仍互不相同 → 唯一形状数 29
+  eq(shapes.size, 29, `格网形状唯一数（朝歌/西岐同为 128x128 帝京规格，其余互不相同；${[...shapes].join(' / ')}）`);
   for (const id of ISO_REGIONS) {
     const { raw, layout } = isoScene(id);
     ok(Array.isArray(raw.anchors?.spawns) && Array.isArray(raw.anchors?.exits), `${id} 布局带玩法锚点`);
