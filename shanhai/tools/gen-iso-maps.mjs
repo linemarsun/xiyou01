@@ -684,23 +684,29 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       // 民居朝向按坊对称：西半城 se（面朝东）、东半城 sw（面朝西）；
       // 变体按行三档轮换（基础图 / v2 / v3），同排同款、邻排不同，消除随机镜像感。
       const HOUSE_VARIANTS = [undefined, 'v2', 'v3'];
-      const putHouse = (gx, gy, facing, row) => {
-        const v = HOUSE_VARIANTS[row % HOUSE_VARIANTS.length];
-        placeNear('house', gx, gy, 9, 9, { facing, ...(v ? { variant: v } : {}) });
+      // 民居三形制轮换（2026-12-01 用户反馈"建筑大量重复"）：house 合院 / tower 二层临街楼 /
+      // manor 纵深多进大宅；形制并入 variant 通道（候选 city/house_9x9_<f>_<form>[_vN].png，
+      // 缺图自动回落基础合院）。同坊形制按行轮换、色差按列轮换——30 座民居同款组合不重复出现。
+      const HOUSE_FORMS = [undefined, 'tower', 'manor'];
+      const putHouse = (gx, gy, facing, row, colIdx = 0) => {
+        const form = HOUSE_FORMS[row % HOUSE_FORMS.length];
+        const cv = HOUSE_VARIANTS[colIdx % HOUSE_VARIANTS.length];
+        const variant = form === undefined ? cv : [form, cv].filter(Boolean).join('_');
+        placeNear('house', gx, gy, 9, 9, { facing, ...(variant ? { variant } : {}) });
       };
 
       // ===== 四坊民居（9×9 合院，成行成列；2026-12-01 扩图：行列间距 2~3 格 → 5~14 格）=====
       // 列坐标避开两侧城门城台：西门 gate_keep(4,58) 占 x4..9、东门(118,58) 占 x118..123。
       // 西半城列 x10/24/38、东半城列 x53/67/81/95；西北坊行 y16/30/44，
       // 南半城行 y68/84/102（横巷 y79..81、御河 y96..98 穿插其间）
-      // 西北坊：三行三列
-      for (let r = 0; r < 3; r++) for (const gx of [10, 24, 38]) putHouse(gx, [16, 30, 44][r], 'se', r);
-      // 西南坊：三行三列
-      for (let r = 0; r < 3; r++) for (const gx of [10, 24, 38]) putHouse(gx, [68, 84, 102][r], 'se', r);
-      // 东南坊：三行四列，首格 (53,68) 为市楼
-      for (let r = 0; r < 3; r++) for (const gx of [53, 67, 81, 95]) {
-        if (gx === 53 && r === 0) { putHouse(53, 68, 'sw', 2); continue; }
-        putHouse(gx, [68, 84, 102][r], 'sw', r);
+      // 西北坊：三行三列（形制：行0 合院 / 行1 二层楼 / 行2 大宅）
+      for (let r = 0; r < 3; r++) for (const [ci, gx] of [10, 24, 38].entries()) putHouse(gx, [16, 30, 44][r], 'se', r, ci);
+      // 西南坊：三行三列（形制错开西北坊：行0 大宅 / 行1 合院 / 行2 二层楼）
+      for (let r = 0; r < 3; r++) for (const [ci, gx] of [10, 24, 38].entries()) putHouse(gx, [68, 84, 102][r], 'se', (r + 2) % 3, ci);
+      // 东南坊：三行四列，首格 (53,68) 为市楼（大宅形制 v3）；形制：行0 大宅 / 行1 二层楼 / 行2 合院
+      for (let r = 0; r < 3; r++) for (const [ci, gx] of [53, 67, 81, 95].entries()) {
+        if (gx === 53 && r === 0) { placeNear('house', 53, 68, 9, 9, { facing: 'sw', variant: 'manor_v3' }); continue; }
+        putHouse(gx, [68, 84, 102][r], 'sw', (r + 2) % 3, ci);
       }
 
       // ===== 御河：南坊中段横贯运河 + 三座三孔石桥 =====
