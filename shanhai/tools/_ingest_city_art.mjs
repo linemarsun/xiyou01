@@ -189,6 +189,14 @@ const jobs = [
   ['Redesign_this_isometric_Chines_2026-12-01T15-28-35.png', 'house_manor_sw'],
   ['Keep_the_exact_composition__ge_2026-12-01T15-08-43.png', 'hall'],
   ['Keep_the_exact_composition__ge_2026-12-01T15-08-55.png', 'bell_tower'],
+  // 2026-12-02 小件/桥坊换 city 版（明亮风格收尾）：白玉桥 / 白石牌坊 / 太湖石 / 石灯 / 井 / 碑 / 货箱
+  ['Keep_the_exact_composition__ge_2026-12-02T13-48-18.png', 'bridge'],
+  ['Keep_the_exact_composition__ge_2026-12-02T13-48-30.png', 'gate_arch'],
+  ['Keep_the_exact_composition__sh_2026-12-02T13-48-41.png', 'rock'],
+  ['Keep_the_exact_composition__sh_2026-12-02T13-48-54.png', 'lantern_post'],
+  ['Keep_the_exact_composition__sh_2026-12-02T13-49-14.png', 'well'],
+  ['Keep_the_exact_composition__sh_2026-12-02T13-49-26.png', 'stele'],
+  ['Keep_the_exact_composition__sh_2026-12-02T13-49-39.png', 'crate'],
 ];
 
 let ok = 0, fail = 0;
@@ -230,6 +238,27 @@ for (const [src, kind] of jobs) {
     } else if (kind === 'bell_tower') {
       out = propTall(raw, 471, 606, 238, 620);
       targets = [['bell_tower.png', out]];
+    } else if (kind === 'bridge') {
+      out = propTall(raw, 320, 211);
+      targets = [['bridge.png', out]];
+    } else if (kind === 'gate_arch') {
+      out = propTall(raw, 301, 226);
+      targets = [['gate_arch.png', out]];
+    } else if (kind === 'rock') {
+      out = propTall(raw, 140, 110);
+      targets = [['rock.png', out]];
+    } else if (kind === 'lantern_post') {
+      out = propTall(raw, 110, 150);
+      targets = [['lantern_post.png', out]];
+    } else if (kind === 'well') {
+      out = propTall(raw, 147, 115);
+      targets = [['well.png', out]];
+    } else if (kind === 'stele') {
+      out = propTall(raw, 170, 135);
+      targets = [['stele.png', out]];
+    } else if (kind === 'crate') {
+      out = propTall(raw, 108, 70);
+      targets = [['crate.png', out]];
     }
     for (const [name, png] of targets) {
       savePng(png, path.join(CITY, name));
