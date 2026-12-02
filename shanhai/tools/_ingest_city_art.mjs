@@ -43,25 +43,95 @@ function removeWhiteBg(png, thr = 238) {
     data[i + 3] = 0;
     stack.push(x + 1, y, x - 1, y, x, y - 1, x - 1, y, x + 1, y);
   }
+  // 封闭白底残留：屋脊凹槽等处被构件完全包围、与图外不连通的 AI 背景缺口。
+  // 洪泛填充够不到、白边侵蚀也只处理与透明相邻的像素——按连通块整体清除。
+  // 判据：整块所有像素 min(r,g,b) ≥ 240（AI 纯白背景；构件浅色墙受手绘光影
+  // 影响不会整块 ≥240），面积 ≤ 12000px（大块浅色构件区不会误伤）。
+  const nearWhite = (i) => Math.min(data[i], data[i + 1], data[i + 2]) >= 240;
+  const seen = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const k = y * W + x;
+    if (seen[k] || data[k * 4 + 3] === 0 || !nearWhite(k * 4)) continue;
+    const comp = [k];
+    seen[k] = 1;
+    for (let h = 0; h < comp.length; h++) {
+      const cx = comp[h] % W, cy = Math.floor(comp[h] / W);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const nk = ny * W + nx;
+        if (seen[nk] || data[nk * 4 + 3] === 0 || !nearWhite(nk * 4)) continue;
+        seen[nk] = 1;
+        comp.push(nk);
+      }
+    }
+    if (comp.length <= 12000) for (const kk of comp) data[kk * 4 + 3] = 0;
+  }
   return png;
 }
 
-function erodeWhiteEdge(png, thr = 232) {
+/**
+ * 白边侵蚀（多层渐进）：AI 出图的白边是抗锯齿渐变（亮度 200~250 连续分布），
+ * 单层高阈值抠不干净。逐层从外向内侵蚀，阈值逐层收紧——外层抠亮白、中层抠灰白、
+ * 内层抠淡白；白墙等大面积浅色区域只会在轮廓处被削 1~2px，游戏尺度下不可见。
+ */
+function erodeWhiteEdge(png, thr = 236, passes = 3) {
   const { width: W, height: H, data } = png;
-  const kill = [];
+  for (let p = 0; p < passes; p++) {
+    const t = thr - p * 12;
+    const kill = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (data[i + 3] === 0) continue;
+      if (!(data[i] >= t && data[i + 1] >= t && data[i + 2] >= t)) continue;
+      let edge = false;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) { edge = true; break; }
+        if (data[(ny * W + nx) * 4 + 3] < 128) { edge = true; break; }
+      }
+      if (edge) kill.push(i);
+    }
+    for (const i of kill) data[i + 3] = 0;
+    if (kill.length === 0) break;
+  }
+  return png;
+}
+
+/**
+ * 边缘去污混色（消除残余白晕）：与透明相邻、且亮而低饱和的像素（典型白边残留）
+ * 不再整颗删掉（避免轮廓缺口），而是向 5×5 邻域内正常色（不亮或够饱和）的不透明
+ * 像素混色——屋顶深绿的描边色会自然"染"过来，白晕消失。
+ */
+function defringe(png, { lumThr = 205, satThr = 30 } = {}) {
+  const { width: W, height: H, data } = png;
+  const lum = (i) => 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+  const spread = (i) => Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]);
+  const op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && data[(y * W + x) * 4 + 3] > 128;
+  const isBad = (i) => lum(i) >= lumThr && spread(i) <= satThr;
+  const fix = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = (y * W + x) * 4;
-    if (data[i + 3] === 0) continue;
-    if (!(data[i] >= thr && data[i + 1] >= thr && data[i + 2] >= thr)) continue;
-    let edge = false;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx, ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H) { edge = true; break; }
-      if (data[(ny * W + nx) * 4 + 3] < 128) { edge = true; break; }
+    if (!op(x, y) || !isBad(i)) continue;
+    let touch = false;
+    for (let dy = -1; dy <= 1 && !touch; dy++) for (let dx = -1; dx <= 1 && !touch; dx++) {
+      if (!dx && !dy) continue;
+      if (!op(x + dx, y + dy)) touch = true;
     }
-    if (edge) kill.push(i);
+    if (touch) fix.push(i);
   }
-  for (const i of kill) data[i + 3] = 0;
+  for (const i of fix) {
+    const x0 = (i / 4) % W, y0 = Math.floor(i / 4 / W);
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const x = x0 + dx, y = y0 + dy;
+      if (!op(x, y)) continue;
+      const j = (y * W + x) * 4;
+      if (isBad(j)) continue;
+      r += data[j]; g += data[j + 1]; b += data[j + 2]; n++;
+    }
+    if (n >= 3) { data[i] = r / n; data[i + 1] = g / n; data[i + 2] = b / n; }
+  }
   return png;
 }
 
@@ -107,7 +177,7 @@ function groundSingle(src, outW = 128, outH = 64) {
     const si = ((b.y0 + y) * cut.width + (b.x0 + x)) * 4, di = (y * sw + x) * 4;
     for (let c = 0; c < 4; c++) cell.data[di + c] = cut.data[si + c];
   }
-  return erodeWhiteEdge(resize(cell, outW, outH));
+  return defringe(erodeWhiteEdge(resize(cell, outW, outH)));
 }
 
 /** 竖直构件：高度铺满目标画布、宽按原始比例，超出 cropLimit 居中裁切（与主管线 propTall 同语义） */
@@ -136,7 +206,7 @@ function propTall(src, w, h, thr = 238, cropLimit = Infinity) {
     const si = (y * rw + x) * 4, di = (y * out.width + (ox + x)) * 4;
     for (let c = 0; c < 4; c++) out.data[di + c] = scaled.data[si + c];
   }
-  return erodeWhiteEdge(out);
+  return defringe(erodeWhiteEdge(out));
 }
 
 /** HSL 色差派生（变体池）：dl 亮度系数、dh 色相偏移、ds 饱和系数 */
