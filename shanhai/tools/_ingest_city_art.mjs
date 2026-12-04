@@ -267,6 +267,8 @@ const jobs = [
   ['Keep_the_exact_composition__sh_2026-12-02T13-49-14.png', 'well'],
   ['Keep_the_exact_composition__sh_2026-12-02T13-49-26.png', 'stele'],
   ['Keep_the_exact_composition__sh_2026-12-02T13-49-39.png', 'crate'],
+  // 2026-12-04 西岐重做：石雕广场的「阶梯白石台基 + 灰色石狮」地标（参考图顶部中央）
+  ['From_the_reference_image__isol_2026-12-04T13-10-00.png', 'monument'],
 ];
 
 let ok = 0, fail = 0;
@@ -329,6 +331,10 @@ for (const [src, kind] of jobs) {
     } else if (kind === 'crate') {
       out = propTall(raw, 108, 70);
       targets = [['crate.png', out]];
+    } else if (kind === 'monument') {
+      // 6×6 足迹（屏幕菱形 384×192）：台基底边贴画布底中，宽度按内容比例
+      out = propTall(raw, 420, 360);
+      targets = [['monument.png', out]];
     }
     for (const [name, png] of targets) {
       savePng(png, path.join(CITY, name));

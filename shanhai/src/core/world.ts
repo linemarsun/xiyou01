@@ -187,8 +187,8 @@ isoExit('taoyuan', 126, 64, 'xidacamp', 48, 70, '西岐大营'),
       isoExit('taoyuan', 62, 126, 'wild_yunmeng', 50, 1, '云梦泽'),
 isoExit('taoyuan', 1, 64, 'panxi', 86, 44, '磻溪'),
     ],
-    npc: isoNpc('taoyuan', 32, 32, '姜子牙'),
-    tavern: isoNpc('taoyuan', 32, 20, '西岐酒肆掌柜'),
+    npc: isoNpc('taoyuan', 56, 30, '姜子牙'),
+    tavern: isoNpc('taoyuan', 34, 72, '西岐酒肆掌柜'),
   },
   /** 穿云岭古道 128×96：盘山之字栈道，三口分别在北 / 西 / 东边界 */
   wild_heifeng: {

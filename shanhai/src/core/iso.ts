@@ -183,6 +183,8 @@ export const ISO_TYPES: Record<string, IsoTypeDef> = {
   palace_wall_v6: { w: 2, h: 6, height: 150 },
   /** 白塔 3×3：汉白玉塔身五层挑檐 + 攒尖金顶，总高 ~760（新城制高点） */
   pagoda: { w: 3, h: 3, height: 760 },
+  /** 石狮广场地标 6×6：阶梯白石台基 + 灰色石狮（city 专用线，参考图顶部中央） */
+  monument: { w: 6, h: 6, height: 360 },
   /** 汉白玉广场地面（宫城内铺地） */
   ground_marble: { w: 1, h: 1, ground: true },
   /** 山门牌楼（山道地标）：三门石木坊，与 gate_arch 同规格（3×3） */

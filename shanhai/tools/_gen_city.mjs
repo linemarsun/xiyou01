@@ -6,6 +6,9 @@
 //
 // 运行：node tools/_gen_city.mjs   → 覆写 public/assets/art/iso/taoyuan.json
 // 注意：格网与 rules 保持不变；world.ts 的出口/落点坐标不在此文件里，不要联动修改。
+// ⚠️ 已废弃（2026-12-04）：西岐城（taoyuan.json）已改由 tools/gen-iso-maps.mjs 的 taoyuan 主题生成
+// （参考图 map_01 风格全重做：金瓦宫城偏西北 / 石狮广场 / 御河三桥 / 市集横巷）。
+// 本文件是旧「云京 v2」布局的唯一真源，保留仅作历史参考——**不要再运行**，否则会覆盖新布局。
 import { writeFileSync } from 'node:fs';
 
 const OUT = new URL('../public/assets/art/iso/taoyuan.json', import.meta.url);
