@@ -49,7 +49,7 @@ const patched = await evalJs(`(() => {
   if (!s?.state) return 'NO_STATE';
   const gs = s.state();               // 活的 GameState（新档已在朝歌）
   gs.mapId = 'taoyuan';
-  gs.px = 4928; gs.py = 1392;          // 姜子牙旁 tile(56,30)
+  gs.px = 4928; gs.py = 1520;          // 姜子牙旁 tile(60,34)
   localStorage.setItem('shanhai-save-1', JSON.stringify(gs));
   return 'OK ' + Object.keys(gs).length;
 })()`);
@@ -75,13 +75,13 @@ for (let i = 0; i < 12; i++) {
 console.log('当前地图:', await evalJs('window.__shanhai?.state?.().mapId ?? window.__shanhai?.info?.().mapId ?? "?"').catch(() => '?'));
 
 // 西岐 128×128 → 世界 8192×4096（ox=4096）；tile(gx,gy) → (4096+(gx-gy)*32, 16+(gx+gy)*16)
-const PARK = [4928, 1392];
+const PARK = [4928, 1520];
 const shots = [
   ['_xq_overview', 0.34, 4096, 2064],  // 全城中心 tile(64,64)
-  ['_xq_palace', 0.7, 4032, 1008],     // 金瓦宫城（西北）tile(30,32)
-  ['_xq_plaza', 0.9, 5184, 1328],      // 石狮广场 tile(58,24)
-  ['_xq_guanshu', 0.8, 6592, 1808],    // 官署楼阁（东北）tile(95,17)
-  ['_xq_bridge', 0.85, 3200, 2448],    // 御河主桥 tile(62,90)
+  ['_xq_palace', 0.7, 3968, 1040],     // 金瓦宫城（西北）tile(30,34)
+  ['_xq_plaza', 0.9, 5376, 1488],      // 石狮广场 tile(66,26)
+  ['_xq_guanshu', 0.8, 6496, 1856],    // 官署楼阁（东北）tile(95,20)
+  ['_xq_bridge', 0.85, 3232, 2432],    // 御河主桥 tile(62,89)
   ['_xq_market', 0.9, 3712, 2128],     // 市集横巷 tile(60,72)
 ];
 for (const [name, zoom, vx, vy] of shots) {

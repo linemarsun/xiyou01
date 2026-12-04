@@ -834,7 +834,7 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   ok(iso.ISO_TYPES.pagoda.height > iso.ISO_TYPES.palace_hall.height, '白塔为全城制高点');
   ok(count('ground_marble') >= 1, '宫城内院汉白玉地面');
   const hall = pick('palace_hall')[0];
-  ok(hall.gx >= 14 && hall.gy >= 16, `主殿在宫城内院（${hall.gx},${hall.gy}）`);
+  ok(hall.gx >= 12 && hall.gy >= 18 && hall.gx + 10 <= 52 && hall.gy + 10 <= 54, `主殿在宫城内院（${hall.gx},${hall.gy}）`);
 
   // —— 石狮广场（居中偏北，参考图顶部中央）——
   eq(count('monument'), 1, '石狮台基地标 1 座');
@@ -886,7 +886,7 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   for (let y = 1; y <= 127; y++) for (let x = 59; x <= 64; x++) streetCells.add(`${x},${y}`);   // 南北御街
   for (let x = 1; x <= 127; x++) for (let y = 61; y <= 66; y++) streetCells.add(`${x},${y}`);   // 东西御道
   for (let x = 8; x <= 120; x++) for (let y = 70; y <= 73; y++) streetCells.add(`${x},${y}`);   // 市集横巷
-  for (let y = 54; y <= 61; y++) for (let x = 29; x <= 32; x++) streetCells.add(`${x},${y}`);   // 宫前御路
+  for (let y = 56; y <= 61; y++) for (let x = 29; x <= 32; x++) streetCells.add(`${x},${y}`);   // 宫前御路
   let treeOnStreet = 0;
   for (const it of pick('tree')) if (streetCells.has(`${it.gx},${it.gy}`)) treeOnStreet++;
   eq(treeOnStreet, 0, '行道树不压主街（广场/内院种植除外）');
@@ -918,11 +918,11 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   ok(iso.isoWalkable(col, layout.grid, m.npc.x, m.npc.y), '姜子牙站位可走');
   ok(iso.isoWalkable(col, layout.grid, m.tavern.x, m.tavern.y), '酒肆掌柜站位可走');
   for (const e of m.exits) ok(iso.isoWalkable(col, layout.grid, e.x, e.y), `路牌 ${e.label} 可走`);
-  ok(iso.findIsoPath(col, layout.grid, { gx: 56, gy: 30 }, { gx: 62, gy: 3 }) !== null, 'A* 姜子牙 → 北门路牌');
+  ok(iso.findIsoPath(col, layout.grid, { gx: 60, gy: 34 }, { gx: 62, gy: 3 }) !== null, 'A* 姜子牙 → 北门路牌');
   ok(iso.findIsoPath(col, layout.grid, { gx: 62, gy: 3 }, { gx: 62, gy: 90 }) !== null, 'A* 北门 → 御河主桥');
   ok(iso.findIsoPath(col, layout.grid, { gx: 34, gy: 72 }, { gx: 126, gy: 64 }) !== null, 'A* 酒肆掌柜 → 东门路牌');
   // 兜底出生点（出生地已迁至朝歌）：旧西岐老出生点 tile(16,32) 已入宫城，改用姜子牙旁广场
-  const fallback = iso.cellToWorld(layout.grid, 56, 30);
+  const fallback = iso.cellToWorld(layout.grid, 60, 34);
   ok(world.isWalkable(m, fallback.x, fallback.y), '兜底出生点在 bounds 内');
   ok(iso.isoWalkable(col, layout.grid, fallback.x, fallback.y), '兜底出生点在布局可走格');
 

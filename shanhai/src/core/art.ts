@@ -197,6 +197,20 @@ export const ISO_MODULE_ALIAS: Record<string, string> = { paifang: 'gate_arch' }
  */
 export const ISO_HW_MAPS = new Set(['wild_heifeng', 'wild_luanzang', 'wild_shanxiao', 'difu']);
 
+/**
+ * 城池专用素材线（2026-12-01 参考图重绘）：iso/city/ 目录存放朝歌/西岐专用的
+ * 明亮手绘风贴图（草绿基底 / 米白石板 / 蓝绿河水 / 松柏 / 青瓦合院 / 青瓦官署楼阁），
+ * 优先命中、缺图自动回落公共贴图 —— 野外 28 图不受影响。
+ */
+export const ISO_CITY_MAPS = new Set(['zhaoge', 'taoyuan']);
+
+/**
+ * 西岐专用素材线（2026-12-04 用户要求「全部建筑统一重绘 + 石板暖米白 / 树木明亮绿 / 草地鲜绿」）：
+ * iso/xiqi/ 存放按参考图重绘的贴图（宫殿系原位换皮、城墙/城台、地面与松树配色校正）。
+ * 只对 mapId='taoyuan' 前置命中，朝歌与野外图完全不受影响；缺图回落 city/ 与公共贴图。
+ */
+export const ISO_XIQI_MAPS = new Set(['taoyuan']);
+
 export function isoModuleCandidates(type: string, variant?: string, facing?: string, mapId?: string): string[] {
   const base0 = ISO_MODULE_ALIAS[type] ?? type;
   const bases = variant ? [`${base0}_${variant}`, base0] : [base0];
@@ -208,11 +222,17 @@ export function isoModuleCandidates(type: string, variant?: string, facing?: str
     }
     out.push(artUrl(`iso/${base}.png`));
   }
+  let urls = out;
   if (mapId && ISO_HW_MAPS.has(mapId)) {
-    const hw = out.map((u) => u.replace('/assets/art/iso/', '/assets/art/iso/hw/'));
-    return [...hw, ...out];
+    urls = [...out.map((u) => u.replace('/assets/art/iso/', '/assets/art/iso/hw/')), ...out];
   }
-  return out;
+  if (mapId && ISO_CITY_MAPS.has(mapId)) {
+    urls = [...urls.map((u) => u.replace('/assets/art/iso/', '/assets/art/iso/city/')), ...urls];
+  }
+  if (mapId && ISO_XIQI_MAPS.has(mapId)) {
+    urls = [...urls.map((u) => u.replace('/assets/art/iso/', '/assets/art/iso/xiqi/')), ...urls];
+  }
+  return urls;
 }
 
 /** 成套屋身贴图：`iso/house_4x4_<facing>[_<variant>].png`（檐口 z=170 / 正脊 z=210 已烘进图，
@@ -235,6 +255,9 @@ export function isoHouseCandidates(facing?: string, variant?: string, mapId?: st
   if (mapId && HOUSE_9X9_MAPS.has(mapId) && f === 'sw') {
     // 9×9 只有南向两张主贴图，北向回落 4×4 屋身（西岐城民居朝向均为 se/sw）
     out.push(artUrl(`iso/house_4x4_${f}.png`));
+  }
+  if (mapId && ISO_CITY_MAPS.has(mapId)) {
+    return [...out.map((u) => u.replace('/assets/art/iso/', '/assets/art/iso/city/')), ...out];
   }
   return out;
 }
