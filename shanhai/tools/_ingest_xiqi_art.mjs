@@ -316,6 +316,19 @@ function seamBlend(png, n = 8) {
   return png;
 }
 
+/**
+ * 水平镜像：等距贴图沿竖轴镜像后 sw 朝向严格变为 se（几何正确，锚点=画布底中不变）。
+ * 用于把「正面朝左下」的素材统一成全城一致的「朝右下」。
+ */
+function flipH(src) {
+  const out = new PNG({ width: src.width, height: src.height });
+  for (let y = 0; y < src.height; y++) for (let x = 0; x < src.width; x++) {
+    const si = (y * src.width + (src.width - 1 - x)) * 4, di = (y * src.width + x) * 4;
+    for (let c = 0; c < 4; c++) out.data[di + c] = src.data[si + c];
+  }
+  return out;
+}
+
 // —— 入库清单 ——
 // [AI 源图, 处理器, 目标名(可多个), 原版参考(原位换皮用)]
 const jobs = [
@@ -325,7 +338,9 @@ const jobs = [
   ['Keep_the_exact_same_shape__sil_2026-12-04T13-50-55.png', 'tree_pine', null, null],
   // 第二批：宫殿系原位换皮（画风统一为明亮手绘厚涂）
   ['Repaint_this_isometric_Chinese_2026-12-04T13-51-31.png', 'restyle', 'palace_hall.png', 'palace_hall.png'],
-  ['Repaint_this_isometric_Chinese_2026-12-04T13-51-44.png', 'restyle', 'palace_hall_s.png', 'palace_hall_s.png'],
+  // 配殿：原 AI 工笔稿透视歪斜（屋脊不平行台基前缘、左侧出檐过大，底轮廓斜率 2.39/-0.10，标准 ±0.5）
+  // → 2026-12-04 改以透视正确的主殿为基准重画单檐小殿
+  ['Using_the_exact_same_isometric_2026-12-04T14-09-41.png', 'restyle', 'palace_hall_s.png', 'palace_hall_s.png'],
   ['Repaint_this_isometric_Chinese_2026-12-04T13-51-58.png', 'restyle', 'palace_gate.png', 'palace_gate.png'],
   ['Repaint_this_isometric_Chinese_2026-12-04T13-52-11.png', 'restyle', 'palace_corner.png', 'palace_corner.png'],
   ['Repaint_this_isometric_white_m_2026-12-04T13-52-25.png', 'restyle', 'pagoda.png', 'pagoda.png'],
@@ -336,6 +351,9 @@ const jobs = [
   ['Repaint_this_isometric_Chinese_2026-12-04T13-54-18.png', 'restyle_seam', 'palace_wall_v6.png', 'palace_wall_v6.png'],
   ['Repaint_this_isometric_Chinese_2026-12-04T13-54-32.png', 'restyle', 'gate_keep.png', 'gate_keep.png'],
   ['Repaint_this_isometric_Chinese_2026-12-04T13-54-49.png', 'restyle', 'gate_keep_se.png', 'gate_keep_se.png'],
+  // 2026-12-04 朝向统一：官署大殿原图正面朝左下（sw），与全城「朝右下（se）」不一致
+  // → 水平镜像出 se 版本（几何严格正确），只放 xiqi/ 不影响朝歌
+  ['@city/hall.png', 'flip', 'hall.png', null],
   // 第四批：2 格短墙段（补齐墙环余数，避免混入未重绘的旧墙）
   ['Repaint_this_isometric_Chinese_2026-12-04T13-56-56.png', 'restyle_seam', 'palace_wall_u2.png', 'palace_wall_u2.png'],
   ['Repaint_this_isometric_Chinese_2026-12-04T13-57-07.png', 'restyle_seam', 'palace_wall_v2.png', 'palace_wall_v2.png'],
@@ -344,7 +362,7 @@ const jobs = [
 let ok = 0, fail = 0;
 for (const [src, kind, target, origName, pre] of jobs) {
   try {
-    const raw = loadPng(path.join(GEN, src));
+    const raw = src.startsWith('@') ? loadPng(path.join(ISO, src.slice(1))) : loadPng(path.join(GEN, src));
     let targets = [];
     if (kind === 'ground_stone') {
       const out = groundSingle(raw);
@@ -357,6 +375,8 @@ for (const [src, kind, target, origName, pre] of jobs) {
         ['ground_grass_d.png', derive(out, { dl: -0.02, dh: 8, ds: 0.06 })]];
     } else if (kind === 'tree_pine') {
       targets = [['tree_pine.png', propTall(raw, 196, 220)]];
+    } else if (kind === 'flip') {
+      targets = [[target, flipH(raw)]];
     } else if (kind === 'restyle') {
       const orig = loadPng(path.join(ISO, origName));
       targets = [[target, restyleInPlace(raw, orig, pre ?? null)]];
