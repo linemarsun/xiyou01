@@ -593,30 +593,49 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       line([[31, 56], [31, 61]], 4, 'ground_stone');      // 宫前御路 x29..32（宫门 → 御道）
 
       // ===== 城墙环 + 四门城台（u6/v6 为主，余数用 u2/v2 补齐）=====
-      const fillU = (gy, gaps, from = 6, to = 122) => {
+      // 2026-12-05 修「门侧缺口」：旧实现按 6 格步进铺墙，一旦某段与门洞区间相交就整段跳过、
+      // 直接跳到门洞末端，于是「墙尾 → 门台」之间剩下的 4 格永远没人填（四门各一道黑缝）。
+      // 改为先把墙线按门洞切成若干「段」，每段从段首精确铺到段末：整 6 格用 u6/v6，
+      // 余数（2 或 4 格）用 u2/v2 收口。gaps 采左闭右开 [起, 终)，与 prop 足迹区间一致。
+      const fillRunU = (gy, from, to, kind) => {
         for (let x = from; x < to;) {
-          const g = gaps.find(([a, b]) => x <= b && x + 5 >= a);
-          if (g) { x = g[1] + 1; continue; }
-          if (x + 6 <= to) { prop('palace_wall_u6', x, gy, 6, 2); x += 6; }
-          else { prop('palace_wall_u2', x, gy, 2, 2); x += 2; }
+          if (x + 6 <= to) { prop(`${kind}_u6`, x, gy, 6, 2); x += 6; }
+          else { prop(`${kind}_u2`, x, gy, 2, 2); x += 2; }
         }
       };
-      const fillV = (gx, gaps, from = 6, to = 122) => {
+      const fillRunV = (gx, from, to, kind) => {
         for (let y = from; y < to;) {
-          const g = gaps.find(([a, b]) => y <= b && y + 5 >= a);
-          if (g) { y = g[1] + 1; continue; }
-          if (y + 6 <= to) { prop('palace_wall_v6', gx, y, 2, 6); y += 6; }
-          else { prop('palace_wall_v2', gx, y, 2, 2); y += 2; }
+          if (y + 6 <= to) { prop(`${kind}_v6`, gx, y, 2, 6); y += 6; }
+          else { prop(`${kind}_v2`, gx, y, 2, 2); y += 2; }
         }
       };
-      fillU(4, [[57, 69]]);
-      fillU(122, [[57, 69]]);
-      fillV(4, [[57, 69]]);
-      fillV(122, [[57, 69]]);
-      prop('palace_corner', 4, 4, 2, 2);
-      prop('palace_corner', 122, 4, 2, 2);
-      prop('palace_corner', 4, 122, 2, 2);
-      prop('palace_corner', 122, 122, 2, 2);
+      const fillU = (gy, gaps, from = 6, to = 122, kind = 'palace_wall') => {
+        let cur = from;
+        for (const [a, b] of gaps) {
+          if (a > cur) fillRunU(gy, cur, Math.min(a, to), kind);
+          cur = Math.max(cur, b);
+        }
+        if (cur < to) fillRunU(gy, cur, to, kind);
+      };
+      const fillV = (gx, gaps, from = 6, to = 122, kind = 'palace_wall') => {
+        let cur = from;
+        for (const [a, b] of gaps) {
+          if (a > cur) fillRunV(gx, cur, Math.min(a, to), kind);
+          cur = Math.max(cur, b);
+        }
+        if (cur < to) fillRunV(gx, cur, to, kind);
+      };
+      // 外城：北/南门台 12×6（x58..70），东/西门台 6×12（y58..70）
+      // 2026-12-05：外城改「城墙」制式（city_wall_*，浅灰白石砌墙身 + 深炭灰垛口，墙身顶 200/垛口顶 224），
+      // 与 gate_keep 城台（走面 210/垛口 250）同料同高；宫城仍用 palace_wall_*（朱红墙身 + 黄琉璃压顶）。
+      // 四角不再放 corner 构件（原通用 corner 是光秃方柱，接不上带垛口的墙身），
+      // 改由两面直墙各自铺到 4/124（54=9×6 整除），四角自然叠压交接。
+      // 2026-12-05 v3：城墙向门台里「塞」4 格（58→68），让墙段的左端面藏进城台体内，
+      // 接缝处不再露出墙的竖直切边；门的通行巷道是 6 格（gx 61..66 / gy 61..66），不受影响。
+      fillU(4, [[58, 68]], 4, 124, 'city_wall');
+      fillU(122, [[58, 68]], 4, 124, 'city_wall');
+      fillV(4, [[58, 68]], 4, 124, 'city_wall');
+      fillV(122, [[58, 68]], 4, 124, 'city_wall');
       prop('gate_keep', 58, 4, 12, 6, { facing: 'sw' });
       prop('gate_keep', 58, 122, 12, 6, { facing: 'sw' });
       prop('gate_keep', 4, 58, 6, 12, { facing: 'se' });
@@ -625,7 +644,7 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       // ===== 金瓦宫城（西北，屏幕左上）：外框 x10..53 / y16..55，内院 x12..51 / y18..53 =====
       rect(12, 18, 40, 36, (x, y) => setT(x, y, 'ground_marble'));
       fillU(16, [], 12, 52);                 // 北墙 40 格 = 6×u6 + 2×u2
-      fillU(54, [[30, 33]], 12, 52);         // 南墙正中留宫门（30..33）
+      fillU(54, [[30, 34]], 12, 52);         // 南墙正中留宫门（palace_gate 30..34，左闭右开）
       fillV(10, [], 18, 54);                 // 西墙 36 格 = 6×v6
       fillV(52, [], 18, 54);                 // 东墙
       prop('palace_corner', 10, 16, 2, 2);
@@ -771,26 +790,39 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       line([[64, 42], [64, 127]], 6, 'ground_stone');
       // 南坊横巷：贯通东西两墙，把南半城等分为上下两带
       line([[6, 80], [121, 80]], 3, 'ground_stone');
-      const fillU = (gy, gaps) => {
-        for (let x = 6; x < 122;) {
-          const g = gaps.find(([a, b]) => x <= b && x + 5 >= a);
-          if (g) { x = g[1] + 1; continue; }
-          if (x + 6 <= 122) { prop('palace_wall_u6', x, gy, 6, 2); x += 6; }
+      // 城门侧收口：先按门洞切段、再逐段铺满，余数用 u2/v2 补齐（同西岐修法，避免门侧 4 格缺口）
+      const fillRunU = (gy, from, to) => {
+        for (let x = from; x < to;) {
+          if (x + 6 <= to) { prop('palace_wall_u6', x, gy, 6, 2); x += 6; }
           else { prop('palace_wall_u2', x, gy, 2, 2); x += 2; }
         }
       };
-      const fillV = (gx, gaps) => {
-        for (let y = 6; y < 122;) {
-          const g = gaps.find(([a, b]) => y <= b && y + 5 >= a);
-          if (g) { y = g[1] + 1; continue; }
-          if (y + 6 <= 122) { prop('palace_wall_v6', gx, y, 2, 6); y += 6; }
+      const fillRunV = (gx, from, to) => {
+        for (let y = from; y < to;) {
+          if (y + 6 <= to) { prop('palace_wall_v6', gx, y, 2, 6); y += 6; }
           else { prop('palace_wall_v2', gx, y, 2, 2); y += 2; }
         }
       };
-      fillU(4, [[57, 69]]);
-      fillU(122, [[57, 69]]);
-      fillV(4, [[57, 69]]);
-      fillV(122, [[57, 69]]);
+      const fillU = (gy, gaps) => {
+        let cur = 6;
+        for (const [a, b] of gaps) {
+          if (a > cur) fillRunU(gy, cur, Math.min(a, 122));
+          cur = Math.max(cur, b);
+        }
+        if (cur < 122) fillRunU(gy, cur, 122);
+      };
+      const fillV = (gx, gaps) => {
+        let cur = 6;
+        for (const [a, b] of gaps) {
+          if (a > cur) fillRunV(gx, cur, Math.min(a, 122));
+          cur = Math.max(cur, b);
+        }
+        if (cur < 122) fillRunV(gx, cur, 122);
+      };
+      fillU(4, [[58, 70]]);
+      fillU(122, [[58, 70]]);
+      fillV(4, [[58, 70]]);
+      fillV(122, [[58, 70]]);
       prop('palace_corner', 4, 4, 2, 2);
       prop('palace_corner', 122, 4, 2, 2);
       prop('palace_corner', 4, 122, 2, 2);

@@ -135,12 +135,12 @@ export const ISO_TYPES: Record<string, IsoTypeDef> = {
   city_wall: { w: 1, h: 1, height: 120 },
   /** 城墙转角（单独构件） */
   wall_corner: { w: 2, h: 2, height: 140 },
-  /** 美术城墙直段（u = 沿 gx 铺 6 格 / 2 格，厚 2 格；马道 200 / 垛口 224） */
-  city_wall_u6: { w: 6, h: 2, height: 224 },
-  city_wall_u2: { w: 2, h: 2, height: 224 },
+  /** 美术城墙直段（u = 沿 gx 铺 6 格 / 2 格，厚 2 格；石面 178 + 压顶 8 + 垛口 31 = 217） */
+  city_wall_u6: { w: 6, h: 2, height: 256 },
+  city_wall_u2: { w: 2, h: 2, height: 256 },
   /** 美术城墙直段（v = 沿 gy 铺 6 格 / 2 格，厚 2 格） */
-  city_wall_v6: { w: 2, h: 6, height: 224 },
-  city_wall_v2: { w: 2, h: 2, height: 224 },
+  city_wall_v6: { w: 2, h: 6, height: 256 },
+  city_wall_v2: { w: 2, h: 2, height: 256 },
   /** 美术转角角台 2×2（女墙 232，四方位通用） */
   city_wall_corner: { w: 2, h: 2, height: 232 },
   /** 美术城门楼 4×3：城台 + 券门洞 + 重檐城楼（正脊 406，全城最高） */
@@ -205,10 +205,12 @@ export const ISO_TYPES: Record<string, IsoTypeDef> = {
  * ax = anchor_px.x - spriteW/2，ay = anchor_px.y - spriteH。
  */
 export const ISO_ANCHOR_OFFSET: Record<string, { ax: number; ay: number }> = {
-  city_wall_u6: { ax: 64, ay: -5 },
-  city_wall_u2: { ax: 0, ay: -5 },
-  city_wall_v6: { ax: -64, ay: -5 },
-  city_wall_v2: { ax: 0, ay: -5 },
+  // 2026-12-05：xiqi 城墙改「与城台同料」重绘，画布紧贴足迹前底顶点（ay = 0）；
+  // 朝歌共用同一套锚点表，但朝歌仍用 iso/city_wall_*（画布底比顶点低 2px），差异可忽略。
+  city_wall_u6: { ax: 64, ay: 0 },
+  city_wall_u2: { ax: 0, ay: 0 },
+  city_wall_v6: { ax: -64, ay: 0 },
+  city_wall_v2: { ax: 0, ay: 0 },
   city_wall_corner: { ax: 0, ay: -6 },
   city_gate_tower: { ax: 15.5, ay: -5 },
   // 10×3 宽城门楼：anchor_px [320,598] - (spriteW/2=208, spriteH=604) = (112, -6)

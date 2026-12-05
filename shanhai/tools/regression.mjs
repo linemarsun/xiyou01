@@ -811,18 +811,42 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   const count = (t) => layout.items.filter((i) => i.type === t).length;
   const pick = (t) => layout.items.filter((i) => i.type === t);
 
-  // —— 城墙环 + 四门城台（坐标沿用旧云京，四邻图传送落点不变）——
-  const wallSegs = count('palace_wall_u6') + count('palace_wall_u2') + count('palace_wall_v6') + count('palace_wall_v2');
-  ok(wallSegs >= 60, `工笔宫墙段 ${wallSegs} 件`);
-  ok(count('palace_wall_u6') > 0 && count('palace_wall_v6') > 0, 'u/v 两向都用到宫墙美术模块');
-  eq(count('city_wall_u6') + count('city_wall_v6') + count('city_wall_u2') + count('city_wall_v2') + count('city_wall_corner'), 0,
-    '红砖平涂旧城墙已全部让位工笔宫墙');
+  // —— 外城墙（2026-12-05 改「城墙」制式：浅灰白大块石 + 深炭灰垛口，与 gate_keep 同料同高）——
+  const outerSegs = count('city_wall_u6') + count('city_wall_v6') + count('city_wall_u2') + count('city_wall_v2');
+  ok(outerSegs >= 60, `外城墙段 ${outerSegs} 件`);
+  ok(count('city_wall_u6') > 0 && count('city_wall_v6') > 0, 'u/v 两向都用到城墙模块');
+  // 城墙向门台里塞 4 格（58→68）藏住墙端切边，每边余 2 格 → 每边 1 段 u2/v2 收口
+  eq(count('city_wall_u2') + count('city_wall_v2'), 4, '外城每边 9×u6 + 1×u2 收口（门台内侧塞 4 格）');
+  eq(count('city_wall_corner'), 0, '四角不用 corner 构件（两面直墙自然叠压交接）');
+  ok(iso.ISO_TYPES.city_wall_u6.height > iso.ISO_TYPES.palace_wall_u6.height, '外城墙高于宫墙（256 vs 150）');
+  ok(iso.ISO_TYPES.gate_keep.height > iso.ISO_TYPES.city_wall_u6.height, '城台门楼仍高于外城墙');
+  // 四面墙线从 4 铺到 124，逐格无缺口（把门台也计入占位）
+  const wallCover = (isU, pos) => {
+    const spans = layout.items
+      .filter((i) => {
+        if (!/^city_wall_/.test(i.type) && i.type !== 'gate_keep') return false;
+        const s = iso.isoSize(i);
+        return isU ? (i.gy <= pos && i.gy + s.h >= pos) : (i.gx <= pos && i.gx + s.w >= pos);
+      })
+      .map((i) => { const s = iso.isoSize(i); return isU ? [i.gx, i.gx + s.w] : [i.gy, i.gy + s.h]; })
+      .sort((a, b) => a[0] - b[0]);
+    let cur = 4; const holes = [];
+    for (const [a, b] of spans) { if (a > cur) holes.push(`${cur}..${a}`); cur = Math.max(cur, b); }
+    if (cur < 124) holes.push(`${cur}..124`);
+    return holes;
+  };
+  for (const [isU, pos, name] of [[true, 4, '北'], [true, 122, '南'], [false, 4, '西'], [false, 122, '东']]) {
+    const holes = wallCover(isU, pos);
+    eq(holes.length, 0, `${name}城墙连续无缺口${holes.length ? `（缺 ${holes.join(',')}）` : ''}`);
+  }
+  // —— 宫城仍是朱红宫墙 + 黄琉璃压顶（与外城石墙形成内外两制）——
+  const palaceSegs = count('palace_wall_u6') + count('palace_wall_u2') + count('palace_wall_v6') + count('palace_wall_v2');
+  ok(palaceSegs >= 24, `朱红宫墙段 ${palaceSegs} 件`);
   eq(count('gate_keep'), 4, '四向城门各一座城台门楼');
   const gateSet = new Set(pick('gate_keep').map((g) => `${g.gx},${g.gy},${iso.isoSize(g).w}x${iso.isoSize(g).h}`));
   ok(gateSet.has('58,4,12x6'), '北门城台 (58,4,12×6) 与 (62,3) 出口路牌同轴');
   ok(gateSet.has('58,122,12x6') && gateSet.has('4,58,6x12') && gateSet.has('118,58,6x12'), '南/西/东门城台对准主街');
-  ok(iso.ISO_TYPES.gate_keep.height > iso.ISO_TYPES.palace_wall_u6.height, '城台门楼标高高于宫墙');
-  eq(count('palace_corner'), 8, '城墙四角 + 宫城四角楼共 8 座');
+  eq(count('palace_corner'), 4, '宫城四角楼 4 座');
   eq(count('gate_arch'), 0, '窄券洞城门不再作为城门（贴图留给牌坊）');
   eq(count('city_gate_wide') + count('city_gate_wide_v') + count('city_gate_tower'), 0, '旧宽城门楼已移除');
 
