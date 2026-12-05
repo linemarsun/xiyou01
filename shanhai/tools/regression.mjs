@@ -815,8 +815,8 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   const outerSegs = count('city_wall_u6') + count('city_wall_v6') + count('city_wall_u2') + count('city_wall_v2');
   ok(outerSegs >= 60, `外城墙段 ${outerSegs} 件`);
   ok(count('city_wall_u6') > 0 && count('city_wall_v6') > 0, 'u/v 两向都用到城墙模块');
-  // 城墙向门台里塞 4 格（58→68）藏住墙端切边，每边余 2 格 → 每边 1 段 u2/v2 收口
-  eq(count('city_wall_u2') + count('city_wall_v2'), 4, '外城每边 9×u6 + 1×u2 收口（门台内侧塞 4 格）');
+  // 城墙向门台里塞 2 格（58→70），每侧两段都正好 54 格 = 9×6，不再需要 u2/v2 收口
+  eq(count('city_wall_u2') + count('city_wall_v2'), 0, '外城每边 2×9×u6 整除，无 u2/v2 收口');
   eq(count('city_wall_corner'), 0, '四角不用 corner 构件（两面直墙自然叠压交接）');
   ok(iso.ISO_TYPES.city_wall_u6.height > iso.ISO_TYPES.palace_wall_u6.height, '外城墙高于宫墙（256 vs 150）');
   ok(iso.ISO_TYPES.gate_keep.height > iso.ISO_TYPES.city_wall_u6.height, '城台门楼仍高于外城墙');

@@ -21,7 +21,8 @@ v4 做法：**垛口不再重画，整条垛口带（含走面、压顶）也从
 
 几何：严格 2:1 等距（6×2 足迹 → 256×128 菱形 + 高度）。画布高 = 96（左端抬高）+ 总高 + 1，
 南角（足迹前底顶点）落在画布底边 x=192 → `ISO_ANCHOR_OFFSET` 的 ay = 0。
-v6 = u6 水平镜像；u2 = u6 右半；v2 = v6 左半。
+v6 = u6 水平镜像；u2 = u6 右半（末 2 格墙身 + 2 格延伸）；v2 = v6 左半。
+贴图为「可平铺直段」：右端不再画独立端面，按前沿基线一路延伸，相邻段重叠区像素一致。
 
 输出：public/assets/art/iso/xiqi/city_wall_{u6,v6,u2,v2}.png（朝歌不用这套，仍走 palace_wall_*）
 复跑：python tools/gen_city_wall_xiqi.py
@@ -118,15 +119,20 @@ def tiled(patch, x, y):
 def paint_u6(stone, par, cop):
     Y_S = 96 + H_TOP                       # 南角（足迹前底顶点）在画布底边
     W, H = 256, Y_S + 1
-    img = np.zeros((H, W, 4), dtype=np.float64)
-    yy = np.arange(H)[:, None] * np.ones((1, W))
-    xx = np.ones((H, 1)) * np.arange(W)[None, :]
+    PAD = 8                                # 横向多画 8px 再裁回：模糊/边缘处理不落在段缝上
+    WX = W + 2 * PAD
+    img = np.zeros((H, WX, 4), dtype=np.float64)
+    yy = np.arange(H)[:, None] * np.ones((1, WX))
+    xx = np.ones((H, 1)) * np.arange(-PAD, W + PAD)[None, :]
 
-    # 地面线：west(0, Y_S-96) → south(192, Y_S) → east(256, Y_S-32)
-    base = np.where(xx <= 192, Y_S - 96 + 0.5 * xx, Y_S - 0.5 * (xx - 192))
-    front_edge = base - H_BODY                     # 墙身顶（压顶下沿）
+    # 地面线：沿 +gx 的前沿一条直线 west(0, Y_S-96) → east(256, Y_S+32)。
+    # 2026-12-05 修「六格一断」：旧版 x>192 改走东南端面基线，右端会多画一段抬起的
+    # 端面垛口；平铺时它高过下一段轮廓，每隔 6 格露出一个天空楔形缺口。
+    # 改为一律按前沿基线延伸：相邻段在重叠区画出的像素完全一致 → 无缝平铺。
+    # 画布右下越界部分（x>192 且 y>Y_S）由下一段覆盖，不需要也不应在本段补。
+    base = Y_S - 96 + 0.5 * xx
     uv = np.floor(base - yy).astype(int)           # v：自地面线向上计数
-    ui = (np.arange(W)[None, :] % 192) * np.ones((H, 1), dtype=int)
+    ui = np.ones((H, 1), dtype=int) * ((np.arange(-PAD, W + PAD) % 192)[None, :])
 
     # —— 墙身石砌面 ——
     face = (uv >= 0) & (uv <= H_BODY)
@@ -155,7 +161,9 @@ def paint_u6(stone, par, cop):
     soft = np.array(res.filter(ImageFilter.GaussianBlur(0.5))).astype(np.float64)
     al = img[..., 3:4] / 255.0
     out = soft[..., :3] * al + img[..., :3] * (1 - al)
-    return np.dstack([out, img[..., 3]]).astype(np.uint8)
+    merged = np.dstack([out, img[..., 3]])
+    # 裁回名义画布：左右各留的 PAD 已把高斯模糊的边界效应挡在段缝之外
+    return merged[:, PAD:PAD + W].astype(np.uint8)
 
 
 def main():
