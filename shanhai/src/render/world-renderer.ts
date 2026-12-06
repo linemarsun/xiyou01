@@ -22,6 +22,12 @@ const WALK_SPEED = 200; // px/s（大地图提速，减少跨区段跑动时间�
 const MONSTER_SPEED = 34;
 
 /**
+ * 被建筑遮挡时「人物」淡到的透明度：参考图（屋顶挡人）里人物是一层淡淡的影子，
+ * 建筑保持完全不透明。0.55 保留人形与衣服配色，又能清楚看到他在墙/屋顶后面。
+ */
+const CHAR_OCCLUDE_ALPHA = 0.55;
+
+/**
  * 成片重复构件的确定性色差（按格坐标取模，只改精灵 tint / scale，不改布局数据）。
  * 骷髅山白骨洞一张图有 661 块晶石（v0.15.1 分层后），不这么做会明显读成复制粘贴。
  */
@@ -1289,38 +1295,39 @@ export class WorldRenderer {
   }
 
   /**
-   * 遮挡处理：角色被高构件（房屋/树木/城门/鼓楼）的贴图覆盖时，把该构件平滑淡出。
-   * 约束（2026-11-29 视觉体检后重写）：
-   * - 只淡出**真正覆盖玩家**的构件：玩家投影点须落在贴图矩形内（垂直落在构件高度区间、
-   *   水平落在足迹投影半宽内），而不是旧版"高度区间内一律淡"的粗判定；
-   * - 同一时刻最多淡出 2 栋（按 z 从近到远），避免整片街区同时发虚；
-   * - 淡出目标由 0.4 提到 0.72：既能看清人物，建筑仍保持可辨识轮廓；
-   * - 过渡步进加快（dt*12），穿门瞬间不再长时间"鬼影"。
+   * 遮挡处理：角色被高构件（房屋/树木/城门/鼓楼/城墙）挡住时，**不淡化建筑**，
+   * 而是把**玩家自己**淡成半透明、并抬到遮挡物之上，让人影从建筑表面透出来。
+   *
+   * 依据（2026-12-06 参考图核对）：参考图里屋顶的瓦楞纹理从人物身上原样穿过、对比度没有衰减，
+   * 变淡的是人物本体 —— 即「建筑不动，人物变虚并置顶」。早先的实现反了（整栋建筑淡到 0.72），
+   * 结果是半条街像玻璃、人物只剩 28% 反而看不清。
+   *
+   * 约束：
+   * - 只在玩家投影点真的落在构件贴图矩形内时触发（垂直落在高度区间、水平落在足迹投影半宽内）；
+   * - 只针对 height > 120 的高构件，地面/矮栏不参与；
+   * - zIndex 取所有覆盖构件里最靠镜头的那个 +1，走出遮挡后由 tick 里的 `root.zIndex = root.y` 复位；
+   * - 过渡仍按 dt*12 平滑，避免进出门洞时瞬间闪烁。
    */
   private updateOccluders(dt: number): void {
     const p = this.player?.root;
     if (!p) return;
     const step = Math.min(1, dt * 12);
-    // 收集覆盖玩家的构件，z 大者更靠镜头（遮挡更重），优先淡出
-    const covering: { node: Container; z: number }[] = [];
-    for (const [key, node] of this.isoVisible) {
+    // 找出真正压住玩家的最高构件（z 越大越靠镜头）
+    let topZ = Number.NEGATIVE_INFINITY;
+    for (const [key] of this.isoVisible) {
       const unit = this.isoUnits.get(key);
       if (!unit || unit.ground) continue;
       const covered = unit.height > 120
         && p.y < unit.z && p.y > unit.z - unit.height
         && Math.abs(p.x - unit.x) < unit.halfW;
-      if (covered) covering.push({ node, z: unit.z });
+      if (covered && unit.z > topZ) topZ = unit.z;
     }
-    covering.sort((a, b) => b.z - a.z);
-    const faded = new Set<Container>();
-    for (const c of covering.slice(0, 2)) faded.add(c.node);
-    for (const [key, node] of this.isoVisible) {
-      const unit = this.isoUnits.get(key);
-      if (!unit || unit.ground) continue;
-      const target = faded.has(node) ? 0.72 : 1;
-      if (Math.abs(node.alpha - target) < 0.01) node.alpha = target;
-      else node.alpha += (target - node.alpha) * step;
-    }
+    const hidden = topZ > Number.NEGATIVE_INFINITY;
+    const target = hidden ? CHAR_OCCLUDE_ALPHA : 1;
+    if (Math.abs(p.alpha - target) < 0.01) p.alpha = target;
+    else p.alpha += (target - p.alpha) * step;
+    // 半透明的人影要画在遮挡物之上，否则会被不透明的建筑彻底盖住
+    if (hidden) p.zIndex = topZ + 1;
   }
 
   /**
