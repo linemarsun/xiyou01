@@ -7,6 +7,13 @@ v7（2026-12-06）按大话西游2 洛阳/长安城墙样式重做：
   c. 马道压成中灰（原来偏亮），并在近沿加一道朱红木栏杆（柱距 16 / 双横杆），
      栏杆腿落在马道上、被垛口遮住上半段，和参考图一致；
   d. 石色改用 gate_keep 换色后的青灰石（gen_xiqi_style.py 先跑）。
+v8（2026-12-06）城墙加厚：足迹本来就是 2 格深（屏幕 2×16 = 32px），v7 的马道只画了
+  14px，顶面几乎看不见，整段墙读起来像一层薄板。改为：
+  a. H_WALK 14 → 32，马道按满进深绘制，垛口后退到远沿（外侧），栏杆留在近沿（内侧），
+     中间露出完整走面；
+  b. 走面铺石板缝（横向 16px / 纵向 24px 隔行错缝），远沿压一道亮棱 + 暗缝收边，
+     墙顶厚度有明确的「切边」，不再直接切进天空；
+  c. 垛口投影加长到 20px，落在走面上，进一步强化进深。
 
 几何：严格 2:1 等距（6×2 足迹 → 256×128 菱形 + 高度）。画布高 = 96（左端抬高）+ 总高 + 1，
 南角（足迹前底顶点）落在画布底边 x=192 → `ISO_ANCHOR_OFFSET` 的 ay = 0。
@@ -28,8 +35,8 @@ TILE_W, TILE_H = 64, 32
 
 H_BODY = 178          # 墙身（石砌面）高：与城台反切坐标同一把尺，实测 178
 H_COP = 8             # 压顶亮带（墙身顶的浅色出檐，实测 8 行）
-H_WALK = 14           # 马道面（齿缝里透出的走面，178+8+14 = 墙身顶 200）
-H_MER = 24            # 垛口齿高（女墙之上，200+24 = 垛口顶 224）
+H_WALK = 32           # 马道进深：足迹 2 格 × 16px 屏幕深度 = 32px（v8 画满，v7 只有 14px）
+H_MER = 24            # 垛口齿高（女墙之上，178+8+32+24 = 垛口顶 242）
 MER_PERIOD = 48       # 齿距：宽齿窄缝（参考图 1.6:1），48 整除 192/256
 MER_W = 30            # 齿宽（齿缝 18）
 H_TOP = H_BODY + H_COP + H_WALK + H_MER
@@ -145,12 +152,20 @@ def paint_u6(stone, cop):
     crow = np.clip(H_COP - dc, 0, H_COP - 1)
     img[cm] = cop[crow[cm], ui[cm]]
 
-    # —— 马道面（v7：压成中灰；齿缝里透出的走面）——
+    # —— 马道面（v8：按 2 格足迹画满 32px 进深，铺石板 + 远沿亮棱收边）——
     band0 = H_BODY + H_COP
     dw = uv - band0
     walkm = (dw > 0) & (dw <= H_WALK)
     st2 = tiled(stone, xx, uv)
-    cw = mono(st2[..., :3], 0.55, 1.0) * (0.82 + 0.06 * np.clip((H_WALK - dw) / H_WALK, 0, 1))[..., None]
+    # 近沿稍亮、远沿稍暗；石板缝：横向每 16px（深度方向）、纵向每 24px 隔行错缝
+    wbase = 0.82 - 0.04 * np.clip(dw / H_WALK, 0, 1)
+    prow = np.floor_divide(np.clip(dw - 1, 0, None), 16)
+    joint = ((dw % 16) == 0) | (((xx + (prow % 2) * 12) % 24) == 0)
+    wbase = np.where(joint, wbase * 0.88, wbase)
+    # 远沿（外侧）亮棱 + 一道暗缝：墙顶厚度在此收边，不再直接切进天空
+    wbase = np.where(dw >= H_WALK - 2, 1.10, wbase)
+    wbase = np.where(dw == H_WALK - 3, wbase * 0.74, wbase)
+    cw = mono(st2[..., :3], 0.55, 1.0) * wbase[..., None]
 
     # 屏幕空间基准线：马道近沿（栏杆落脚）/ 远沿（垛口根）
     y_near = base - band0          # 压顶亮带的上沿 = 马道近沿
@@ -174,8 +189,8 @@ def paint_u6(stone, cop):
 
     # 马道盖住齿根（连同齿根影）
     img[walkm] = np.dstack([cw, st2[..., 3:4]])[walkm]
-    # 垛口投到马道上的斜影
-    gap_shadow = (mer_x >= MER_W) & (mer_x < MER_W + 12) & walkm
+    # 垛口投到马道上的斜影（v8：走面加宽后影子同步拉长到 20px）
+    gap_shadow = (mer_x >= MER_W) & (mer_x < MER_W + 20) & walkm
     sel = img[gap_shadow]
     img[gap_shadow] = np.hstack([sel[:, :3] * 0.72, sel[:, 3:4]])
 
