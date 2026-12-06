@@ -135,7 +135,7 @@ export const ISO_TYPES: Record<string, IsoTypeDef> = {
   city_wall: { w: 1, h: 1, height: 120 },
   /** 城墙转角（单独构件） */
   wall_corner: { w: 2, h: 2, height: 140 },
-  /** 美术城墙直段（u = 沿 gx 铺 6 格；大块石墙面，垛口立在近沿、4 格深走面 + 内侧女墙在后；垛口顶 212） */
+  /** 美术城墙直段（u = 沿 gx 铺 6 格；垛口立在近沿、走面 4 格深在垛口后方；石面 178 + 压顶 8 + 垛口 24 = 垛口顶 210） */
   city_wall_u6: { w: 6, h: 2, height: 288 },
   city_wall_u2: { w: 2, h: 2, height: 288 },
   /** 美术城墙直段（v = 沿 gy 铺 6 格 / 2 格，厚 2 格） */
@@ -145,7 +145,7 @@ export const ISO_TYPES: Record<string, IsoTypeDef> = {
   city_wall_corner: { w: 2, h: 2, height: 232 },
   /** 美术城门楼 4×3：城台 + 券门洞 + 重檐城楼（正脊 406，全城最高） */
   city_gate_tower: { w: 4, h: 3, height: 406 },
-  /** 宽城门楼 10×3：与南北主街同宽（x59..68），宽券洞贯通，正脊 406 高于城墙垛口 212 */
+  /** 宽城门楼 10×3：与南北主街同宽（x59..68），宽券洞贯通，正脊 406 高于城墙垛口 210 */
   city_gate_wide: { w: 10, h: 3, height: 406 },
   /** 宽城门楼 v 向 3×10（西/东门）：券洞开在 u1 立面，与东西主街（y59..68）同宽 */
   city_gate_wide_v: { w: 3, h: 10, height: 406 },

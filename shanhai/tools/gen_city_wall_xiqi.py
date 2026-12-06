@@ -23,11 +23,6 @@ v10（2026-12-06）按用户反馈「和城门楼保持一个视角」修正图�
      「垛口在近沿、顶面在后」一致；
   b. 朱红栏杆挪到走面远沿（内侧），双横杆压在走面与天空的交界上；
   c. 走面 4 格深保留，墙顶厚度仍在。
-v11（2026-12-06）按洛阳/长安参考图推倒重做：
-  a. 墙身改「大块石砌」（96×36 隔行错缝 + 分块色差），不再是小砖细缝；
-  b. 垛口加宽到 34（齿距 48 / 齿高 26），仍立在近沿，垛口在走面上投一道浅影；
-  c. 走面改 32×48 大石板，压到中灰；远沿立 12px 内侧女墙（女墙下带影），
-     朱红栏杆整体去掉 —— 与参考图的灰石城墙一致。
 
 几何：严格 2:1 等距（6×2 足迹 → 256×128 菱形 + 高度）。画布高 = 96（左端抬高）+ 总高 + 1，
 南角（足迹前底顶点）落在画布底边 x=192 → `ISO_ANCHOR_OFFSET` 的 ay = 0。
@@ -49,21 +44,21 @@ TILE_W, TILE_H = 64, 32
 
 H_BODY = 178          # 墙身（石砌面）高：与城台反切坐标同一把尺，实测 178
 H_COP = 8             # 压顶亮带（墙身顶的浅色出檐，实测 8 行）
-H_WALK = 64           # 马道进深：4 格 × 16px = 64px 屏幕深度（贴图为可平铺直段，不占碰撞）
-H_MER = 26            # 垛口齿高（女墙之上，178+8+26 = 垛口顶 212）
-MER_PERIOD = 48       # 齿距：宽齿窄缝（参考图约 2.4:1），48 整除 192/256
-MER_W = 34            # 齿宽（齿缝 14）
+H_WALK = 64           # 马道进深：4 格 × 16px = 64px 屏幕深度（与城台顶面同量级；贴图为可平铺直段，不占碰撞）
+H_MER = 24            # 垛口齿高（女墙之上，178+8+64+24 = 垛口顶 274）
+MER_PERIOD = 48       # 齿距：宽齿窄缝（参考图 1.6:1），48 整除 192/256
+MER_W = 30            # 齿宽（齿缝 18）
 H_TOP = H_BODY + H_COP + H_WALK + H_MER
 
-# 大块石砌（参考长安/洛阳城墙：64×20 条石，隔行错缝）
-BLOCK_W = 64
-BLOCK_H = 20
-PLINTH = 6
-# 壁柱：每 96px 一道、宽 12px
-PIL_PERIOD = 96
-PIL_W = 12
-# 内侧女墙（走面远端低矮护墙）
-H_PAR = 12
+# 砖缝 / 栏杆
+BRICK_H = 8           # 横缝间距
+BRICK_W = 24          # 竖缝间距（隔行错半块）
+PLINTH = 6            # 勒脚高
+RAIL_PERIOD = 20      # 栏杆柱距
+RAIL_W = 2            # 栏杆柱宽
+VERMILION = np.array([156, 62, 48], dtype=np.float64)
+VERMILION_HI = np.array([184, 88, 68], dtype=np.float64)
+VERMILION_DK = np.array([104, 34, 26], dtype=np.float64)
 
 # —— 城台反切取样参数（西南受光长面）——
 # 沿 +u 时屏幕 y 每像素 +0.5；基准点取垛口根线上的一点
@@ -110,11 +105,9 @@ def sample_stone():
 
 
 def sample_coping():
-    """压顶亮带：取城台原像素（44..52 行），去绿调后与灰石墙身统一。"""
+    """压顶亮带：仍取城台原像素（平直亮带，不涉及齿形周期）。"""
     band = unshear(**GK_PAR)
-    band = band[R_COP[0]:R_COP[1]]
-    rgb = mono(band[..., :3], 0.65, 0.97)
-    return np.dstack([rgb, band[..., 3:4]])
+    return band[R_COP[0]:R_COP[1]]
 
 
 def mono(rgb, sat, mul):
@@ -149,27 +142,17 @@ def paint_u6(stone, cop):
     uv = np.floor(base - yy).astype(int)           # v：自地面线向上计数
     ui = np.ones((H, 1), dtype=int) * ((np.arange(-PAD, W + PAD) % 192)[None, :])
 
-    # —— 墙身：大块石砌（96×36 隔行错缝，细缝 + 分块色差 + 墙根 AO）——
+    # —— 墙身石砌面（v7：加砖缝 + 勒脚）——
     face = (uv >= 0) & (uv <= H_BODY)
     st = tiled(stone, xx, uv)
-    row = np.floor_divide(uv, BLOCK_H).astype(np.int64)
-    off = (row % 2) * (BLOCK_W // 2)
-    col = np.floor_divide(xx + off, BLOCK_W).astype(np.int64)
-    hv = ((col * 73856093) ^ (row * 19349663)) & 0xffff
-    tone = 0.94 + (hv % 8) * 0.014                                 # 每块石料 ±5% 色差
-    joint = ((uv % BLOCK_H) == 0) | (((xx + off) % BLOCK_W) == 0)
-    sh = tone * np.where(joint, 0.84, 1.0)
-    # 壁柱：每 96px 一道、宽 12px（参考图墙身的竖向壁柱），左棱受光、右棱投影
-    bx = xx % PIL_PERIOD
-    pil = bx < PIL_W
-    pil_sh = np.where(bx == 0, 1.10, 1.0)
-    pil_sh = np.where(bx == PIL_W - 2, 0.90, pil_sh)
-    pil_sh = np.where(bx == PIL_W - 1, 0.70, pil_sh)
-    sh = np.where(pil, sh * pil_sh * 1.04, sh * 0.97)
-    # 勒脚：墙脚 6px 压暗
-    sh = np.where(uv < PLINTH, sh * 0.86, sh)
-    sh = sh * (1.0 - 0.16 * np.clip((16 - uv) / 16.0, 0, 1))        # 墙根 AO
-    fcol = np.clip(mono(st[..., :3], 0.72, 1.0) * (sh * 0.94)[..., None], 0, 255)
+    shade = 1.0 - 0.13 * np.clip((12 - uv) / 12.0, 0, 1)          # 墙根 AO
+    row = np.floor_divide(uv, BRICK_H)
+    mortar = ((uv % BRICK_H) == 0) | (((xx + (row % 2) * (BRICK_W // 2)) % BRICK_W) == 0)
+    brick_sh = np.where(mortar, 0.84, 1.0)
+    plinth = uv < PLINTH
+    brick_sh = np.where(plinth, brick_sh * 0.86, brick_sh)
+    brick_sh = np.where(uv == 0, brick_sh * 0.78, brick_sh)
+    fcol = np.clip(st[..., :3] * shade[..., None] * brick_sh[..., None], 0, 255)
     img[face] = np.dstack([fcol, st[..., 3:4]])[face]
 
     # —— 压顶亮带（城台像素）——
@@ -178,59 +161,63 @@ def paint_u6(stone, cop):
     crow = np.clip(H_COP - dc, 0, H_COP - 1)
     img[cm] = cop[crow[cm], ui[cm]]
 
-    # —— 走面：32×48 大石板，压到中灰；远端被内侧女墙压暗 ——
+    # —— 马道面（v9：4 格进深；v10：与城台同视角，垛口立在近沿，走面在垛口后方）——
     band0 = H_BODY + H_COP
     dw = uv - band0
     walkm = (dw > 0) & (dw <= H_WALK)
     st2 = tiled(stone, xx, uv)
-    wrow = np.floor_divide(np.clip(dw - 1, 0, None), 32).astype(np.int64)
-    woff = (wrow % 2) * 24
-    wcol = np.floor_divide(xx + woff, 48).astype(np.int64)
-    wh = ((wcol * 83492791) ^ (wrow * 2654435761)) & 0xffff
-    wtone = 0.74 + (wh % 6) * 0.012                                # 走面比垛口略暗，读出水平进深
-    wj = ((dw % 32) == 0) | (((xx + woff) % 48) == 0)
-    wtone = np.where(wj, wtone * 0.88, wtone)
-    wtone = np.where(dw >= H_WALK - 6, wtone * 0.90, wtone)        # 内侧女墙投在走面上的影
-    cw = mono(st2[..., :3], 0.72, 1.0) * wtone[..., None]
+    # 近沿稍亮、远沿稍暗；石板缝：横向每 16px（深度方向）、纵向每 24px 隔行错缝
+    # 走面取中灰：明显暗于墙面、又远亮于夜空，靠「灰面 + 石板缝 + 亮外沿」读进深
+    wbase = 0.68 - 0.03 * np.clip(dw / H_WALK, 0, 1)
+    prow = np.floor_divide(np.clip(dw - 1, 0, None), 16)
+    joint = ((dw % 16) == 0) | (((xx + (prow % 2) * 12) % 24) == 0)
+    wbase = np.where(joint, wbase * 0.78, wbase)
+    # 远沿（内侧）亮棱 + 一道暗缝：墙顶厚度在此收边，不再直接切进天空
+    wbase = np.where(dw >= H_WALK - 2, 1.10, wbase)
+    wbase = np.where(dw == H_WALK - 3, wbase * 0.72, wbase)
+    cw = mono(st2[..., :3], 0.55, 1.0) * wbase[..., None]
     img[walkm] = np.dstack([cw, st2[..., 3:4]])[walkm]
 
-    # 屏幕空间基准线：墙身顶 = 垛口根线（近沿）/ 走面远沿 = 内侧女墙根线
-    y_near = base - band0
-    y_far = base - (band0 + H_WALK)
+    # 屏幕空间基准线：马道近沿（墙身顶 = 垛口根线）/ 远沿（内侧栏杆落脚）
+    y_near = base - band0            # 压顶亮带的上沿 = 墙身顶 = 垛口根线
+    y_far = base - (band0 + H_WALK)  # 马道远沿 = 内侧栏杆落脚
 
-    # —— 垛口齿：立在近沿（与城台同视角），宽齿窄缝、齿顶水平逐齿下台阶 ——
+    # —— 垛口齿（v10：立在近沿，与城台门楼同视角；齿顶水平、逐齿下台阶）——
     mer_x = xx % MER_PERIOD
     slot = mer_x < MER_W
     x_left = xx - mer_x
-    y_top = (H_TOP + 0.5 * (x_left + MER_W / 2)) - band0 - H_MER
+    # 每颗齿的顶面取该齿中心的墙身顶再抬 H_MER → 齿顶水平，逐齿下台阶（参考图做法）
+    y_top = (H_TOP + 0.5 * (x_left + MER_W / 2)) - band0 - H_MER + (yy * 0)
     merm = slot & (yy <= y_near + 2) & (yy > y_top)
 
-    # 垛口在走面上的浅影：齿顶向后 12px + 齿右侧 8px
-    ms = walkm & ((slot & (yy <= y_top) & (yy > y_top - 12))
-                  | ((mer_x >= MER_W) & (mer_x < MER_W + 8)))
-    sel = img[ms]
-    img[ms] = np.hstack([sel[:, :3] * 0.90, sel[:, 3:4]])
+    # 垛口投到走面上的斜影（收窄到 16px，避免走面出现一条条黑块）
+    gap_shadow = (mer_x >= MER_W) & (mer_x < MER_W + 16) & walkm & (dw < H_WALK - 2)
+    sel = img[gap_shadow]
+    img[gap_shadow] = np.hstack([sel[:, :3] * 0.82, sel[:, 3:4]])
 
     st3 = tiled(stone, xx, yy)          # 屏幕坐标取样：齿面不拉丝
-    sh_m = np.full(yy.shape, 0.96)
-    sh_m = np.where(yy <= y_top + 3, 1.12, sh_m)                    # 齿顶受光面
-    sh_m = np.where(yy == y_top + 4, 0.82, sh_m)                    # 顶下暗棱
-    sh_m = np.where(mer_x == 0, sh_m * 1.05, sh_m)                  # 左棱受光
-    sh_m = np.where(mer_x == MER_W - 1, sh_m * 0.78, sh_m)          # 右棱暗
-    cm3 = mono(st3[..., :3], 0.72, 1.0) * sh_m[..., None]
+    sh_m = np.full(yy.shape, 0.92)
+    sh_m = np.where(yy <= y_top + 3, 1.14, sh_m)                       # 齿顶受光面
+    sh_m = np.where(yy == y_top + 4, 0.80, sh_m)                       # 顶面下暗棱
+    sh_m = np.where(mer_x == 0, sh_m * 1.06, sh_m)                     # 左棱受光
+    sh_m = np.where(mer_x == MER_W - 1, sh_m * 0.74, sh_m)             # 右棱暗
+    cm3 = mono(st3[..., :3], 0.35, 1.0) * sh_m[..., None]
     img[merm] = np.dstack([np.clip(cm3, 0, 255), st3[..., 3:4]])[merm]
 
-    # —— 内侧女墙：走面远沿 12px 低墙（上亮下暗），墙根在走面上带影 ——
-    par = (yy > y_far - H_PAR) & (yy <= y_far)
-    stp = tiled(stone, xx, yy)
-    pt = np.clip((yy - (y_far - H_PAR)) / H_PAR, 0, 1)
-    ptone = 0.94 - 0.08 * pt
-    pcol = mono(stp[..., :3], 0.72, 1.0) * ptone[..., None]
-    pcol = np.where((yy <= y_far - H_PAR + 2)[..., None], pcol * 1.12, pcol)   # 压顶亮棱
-    pcol = np.where((yy == y_far - H_PAR + 3)[..., None], pcol * 0.85, pcol)
-    img[par] = np.dstack([np.clip(pcol, 0, 255), stp[..., 3:4]])[par]
+    # —— 朱红栏杆（v10）：挪到走面远沿（内侧），双横杆 ——
+    rh = 12
+    rail_post = ((xx % RAIL_PERIOD) < RAIL_W) & (yy <= y_far - 1) & (yy > y_far - rh)
+    rail_top = (yy <= y_far - rh + 2) & (yy > y_far - rh)
+    rail_mid = (yy <= y_far - 6) & (yy > y_far - 7)
+    rail = (rail_post | rail_top | rail_mid) & (yy <= y_far) & (yy > y_far - rh)
+    rcol = np.broadcast_to(VERMILION, rail.shape + (3,)).copy()
+    rcol = np.where((rail_post & ((xx % RAIL_PERIOD) == 0))[..., None], VERMILION_HI, rcol)
+    rcol = np.where((rail_post & ((xx % RAIL_PERIOD) == RAIL_W - 1))[..., None], VERMILION_DK, rcol)
+    rcol = np.where((rail_top & (yy == y_far - rh))[..., None], VERMILION_HI, rcol)
+    ra = np.dstack([rcol, np.full(rail.shape, 255.0)])
+    img[rail] = ra[rail]
 
-    img[yy <= y_far - H_PAR] = 0
+    img[yy < y_far - rh] = 0
 
     res = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
     soft = np.array(res.filter(ImageFilter.GaussianBlur(0.5))).astype(np.float64)
