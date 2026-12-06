@@ -592,6 +592,17 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       line([[8, 72], [120, 72]], 4, 'ground_stone');      // 市集横巷 y70..73
       line([[31, 56], [31, 61]], 4, 'ground_stone');      // 宫前御路 x29..32（宫门 → 御道）
 
+      // ===== 四门内广场：进门先落一块石坪，再汇入御街/御道 =====
+      rect(56, 10, 18, 6, (x, y) => setT(x, y, 'ground_stone'));    // 北门 → 石狮广场
+      rect(56, 114, 14, 8, (x, y) => setT(x, y, 'ground_stone'));   // 南门 → 市集横巷
+      rect(108, 56, 10, 16, (x, y) => setT(x, y, 'ground_stone'));  // 东门 → 御道
+      rect(10, 56, 7, 16, (x, y) => setT(x, y, 'ground_stone'));    // 西门 → 御道
+
+      // ===== 东西水巷：对齐两座侧石桥，把市集横巷与南坊连通 =====
+      line([[23, 73], [23, 121]], 3, 'ground_stone');     // 西水巷 x22..24（跨西桥）
+      line([[89, 73], [89, 121]], 3, 'ground_stone');     // 东水巷 x88..90（跨东桥）
+      line([[8, 120], [120, 120]], 3, 'ground_stone');    // 顺城南巷：把两条水巷与南门连成回路
+
       // ===== 城墙环 + 四门城台（u6/v6 为主，余数用 u2/v2 补齐）=====
       // 2026-12-05 修「门侧缺口」：旧实现按 6 格步进铺墙，一旦某段与门洞区间相交就整段跳过、
       // 直接跳到门洞末端，于是「墙尾 → 门台」之间剩下的 4 格永远没人填（四门各一道黑缝）。
@@ -687,11 +698,46 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       prop('rock', 78, 29, 1, 1, { variant: 'moss' });
       prop('paifang', 60, 38, 3, 3, { facing: 'sw' });   // 广场南口牌楼跨御街（中列可穿行）
 
-      // ===== 官署楼阁（东北角）：青瓦大殿 + 青瓦鼓楼（Δ(gx-gy)=30 → 屏幕净距 ~960px）=====
+      // ===== 东花园（石狮广场东南）：小池 + 置石 + 垂柳，填补广场与市集之间的空地 =====
+      rect(66, 42, 8, 7, (x, y) => setT(x, y, 'ground_water'));
+      prop('rock', 65, 43, 1, 1, { variant: 'moss' });
+      prop('rock', 74, 47, 1, 1, { variant: 'moss' });
+      for (const [gx, gy] of [[65, 41], [74, 41], [65, 49], [74, 49]]) {
+        tryProp('tree', gx, gy, 1, 1, { variant: 'willow' });
+      }
+
+      // ===== 官署院（东北角）：石板前庭（绕开大殿基址）+ 大殿 + 鼓楼 + 南仪门，轴线接御道 =====
+      // 回归约束「建筑不压石板」：大殿 104..109 / y14..19 仍坐草地，前庭分四块铺石绕开它
+      rect(82, 8, 36, 6, (x, y) => setT(x, y, 'ground_stone'));     // 北带 y8..13
+      rect(82, 14, 22, 6, (x, y) => setT(x, y, 'ground_stone'));    // 大殿西侧 x82..103
+      rect(110, 14, 8, 6, (x, y) => setT(x, y, 'ground_stone'));    // 大殿东侧 x110..117
+      rect(82, 20, 36, 14, (x, y) => setT(x, y, 'ground_stone'));   // 南院 y20..33
       prop('hall', 104, 14, 6, 6);
       prop('bell_tower', 84, 24, 7, 7);
-      for (const [gx, gy] of [[96, 22], [112, 28], [80, 14], [76, 20], [100, 30]]) {
+      line([[101, 32], [101, 61]], 4, 'ground_stone');             // 官署轴线：仪门 → 御道
+      prop('paifang', 99, 33, 3, 3, { facing: 'sw' });
+      prop('well', 98, 21, 1, 1);
+      prop('lantern_post', 97, 31, 1, 1);
+      prop('lantern_post', 103, 31, 1, 1);
+      prop('incense', 96, 28, 1, 1);
+      prop('stele', 104, 28, 1, 2);
+      for (const [gx, gy] of [[84, 36], [90, 36], [114, 36], [119, 12], [119, 22], [119, 46], [119, 52], [80, 12], [80, 22], [80, 30]]) {
         tryProp('tree', gx, gy, 1, 1, { variant: 'pine' });
+      }
+
+      // ===== 沿墙林带：填补西/东/北墙根的窄空地 =====
+      for (let gy = 76; gy <= 116; gy += 8) {
+        tryProp('tree', 8, gy, 1, 1, { variant: 'pine' });
+        tryProp('tree', 118, gy, 1, 1, { variant: 'pine' });
+      }
+      for (let gy = 78; gy <= 114; gy += 12) {
+        tryProp('tree', 112, gy, 1, 1, { variant: 'leaf' });
+      }
+      for (let gx = 12; gx <= 52; gx += 10) {
+        tryProp('tree', gx, 10, 1, 1, { variant: 'pine' });
+      }
+      for (const gy of [12, 26, 40, 52]) {
+        tryProp('tree', 8, gy, 1, 1, { variant: 'pine' });
       }
 
       // ===== 坊市民居（9×9，三形制 × 色差轮换，一律朝右下 se）=====
@@ -706,9 +752,9 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       // 东北坊：行 y40 三列 / 行 y54 两列（第三列让开东门城台的屏幕投影）
       for (const [ci, gx] of [76, 90, 104].entries()) putHouse(gx, 40, 1, ci);
       for (const [ci, gx] of [76, 90].entries()) putHouse(gx, 54, 2, ci);
-      // 南坊：三行六列（行 y77 / y97 / y110；末行西侧只放两列，x42 让开南门城台投影）
+      // 南坊：三行六列（行 y77 / y97 / y110；x12 让开西水巷、x79 让开东水巷，x42 让开南门城台投影）
       for (let r = 0; r < 3; r++) {
-        const cols = r === 2 ? [14, 28, 70, 84, 98] : [14, 28, 42, 70, 84, 98];
+        const cols = r === 2 ? [12, 28, 70, 79, 98] : [12, 28, 42, 70, 79, 98];
         for (const [ci, gx] of cols.entries()) {
           if (r === 0 && gx === 42) { placeNear('house', 42, 77, 9, 9, { facing: 'se', variant: 'manor_v3' }); continue; }
           putHouse(gx, [77, 97, 110][r], (r + 2) % 3, ci);
