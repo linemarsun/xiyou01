@@ -1626,8 +1626,11 @@ test('五张地图的树木变体都有真实 PNG，且贴图为带透明通道�
     for (const it of layout.items) if (it.type === 'tree') variants.add(it.variant || '');
   }
   for (const v of variants) {
-    const file = path.join(dir, v ? `tree_${v}.png` : 'tree.png');
-    ok(existsSync(file), `存在树木贴图 ${path.basename(file)}`);
+    const name = v ? `tree_${v}.png` : 'tree.png';
+    // 变体可能来自分城池素材线（iso/xiqi 等），按候选顺序找真实文件
+    const cands = [path.join(dir, name), path.join(dir, 'xiqi', name), path.join(dir, 'city', name)];
+    const file = cands.find((p) => existsSync(p)) || cands[0];
+    ok(existsSync(file), `存在树木贴图 ${name}`);
     const b = readFileSync(file);
     ok(b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), `${path.basename(file)} 是 PNG`);
     eq(b[25], 6, `${path.basename(file)} 带 alpha 通道`);

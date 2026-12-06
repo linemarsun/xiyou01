@@ -1,16 +1,17 @@
 """
 v4（2026-12-05）「整条垛口直接取城台像素」→ v5（2026-12-06）「可平铺直段 + 程序化垛口」。
-v5 两处修正（都来自实拍反馈）：
-  a. 平铺断口：v4 在 x>192 改走东南端面基线，右端抬起一段端面垛口，平铺时每 6 格露出天空楔形缺口
-     → 改为一律沿前沿基线延伸（相邻段重叠区像素一致），画布左右各留 8px 出血再裁回；
-  b. 垛口变平顶：v4 反切出的「垛口带」本身不是周期图案（一条带上只有零星几颗齿），平铺后
-     出现整段无齿 → 改为程序化「女墙身 14 + 一齿一格（齿距 32 / 齿宽 20 / 齿高 22）」，
-     色值仍取城台石面明暗，保证同一套配色且六格一段齿距连续。
+v7（2026-12-06）按大话西游2 洛阳/长安城墙样式重做：
+  a. 垛口改「宽齿窄缝」：齿距 48 / 齿宽 30 / 齿高 24（洛阳参考实测约 1.6:1）；
+     齿身同墙面石色、齿顶留受光亮面，齿右侧 4px 投到马道上的斜影；
+  b. 墙身加砖缝：横缝每 8 行、竖缝每 24 列隔行错缝，勒脚 6px 压暗；
+  c. 马道压成中灰（原来偏亮），并在近沿加一道朱红木栏杆（柱距 16 / 双横杆），
+     栏杆腿落在马道上、被垛口遮住上半段，和参考图一致；
+  d. 石色改用 gate_keep 换色后的青灰石（gen_xiqi_style.py 先跑）。
 
 几何：严格 2:1 等距（6×2 足迹 → 256×128 菱形 + 高度）。画布高 = 96（左端抬高）+ 总高 + 1，
 南角（足迹前底顶点）落在画布底边 x=192 → `ISO_ANCHOR_OFFSET` 的 ay = 0。
 v6 = u6 水平镜像；u2 = u6 右半（末 2 格墙身 + 2 格延伸）；v2 = v6 左半。
-贴图为「可平铺直段」：右端不再画独立端面，按前沿基线一路延伸，相邻段重叠区像素一致。
+贴图为「可平铺直段」：右端不画独立端面，按前沿基线一路延伸，相邻段重叠区像素一致。
 
 输出：public/assets/art/iso/xiqi/city_wall_{u6,v6,u2,v2}.png（朝歌不用这套，仍走 palace_wall_*）
 复跑：python tools/gen_city_wall_xiqi.py
@@ -27,11 +28,21 @@ TILE_W, TILE_H = 64, 32
 
 H_BODY = 178          # 墙身（石砌面）高：与城台反切坐标同一把尺，实测 178
 H_COP = 8             # 压顶亮带（墙身顶的浅色出檐，实测 8 行）
-H_WALK = 14           # 马道面（齿缝里透出的浅色走面，178+8+14 = 墙身顶 200）
+H_WALK = 14           # 马道面（齿缝里透出的走面，178+8+14 = 墙身顶 200）
 H_MER = 24            # 垛口齿高（女墙之上，200+24 = 垛口顶 224）
-MER_PERIOD = 32       # 齿距 = 1 格；192 整除 → 六格一段的段缝处齿距连续
-MER_W = 20            # 齿宽（齿缝 12）
+MER_PERIOD = 48       # 齿距：宽齿窄缝（参考图 1.6:1），48 整除 192/256
+MER_W = 30            # 齿宽（齿缝 18）
 H_TOP = H_BODY + H_COP + H_WALK + H_MER
+
+# 砖缝 / 栏杆
+BRICK_H = 8           # 横缝间距
+BRICK_W = 24          # 竖缝间距（隔行错半块）
+PLINTH = 6            # 勒脚高
+RAIL_PERIOD = 20      # 栏杆柱距
+RAIL_W = 2            # 栏杆柱宽
+VERMILION = np.array([156, 62, 48], dtype=np.float64)
+VERMILION_HI = np.array([184, 88, 68], dtype=np.float64)
+VERMILION_DK = np.array([104, 34, 26], dtype=np.float64)
 
 # —— 城台反切取样参数（西南受光长面）——
 # 沿 +u 时屏幕 y 每像素 +0.5；基准点取垛口根线上的一点
@@ -72,6 +83,8 @@ def sample_stone():
     cL = L.mean(axis=0, keepdims=True)
     gL = L.mean()
     patch = np.clip(patch * (gL / np.clip(rL + cL - gL, 1.0, None))[..., None], 0, 255)
+    # v7：城台换色后带苔斑，墙身要更「砌体」——向中值收 32%，避免大面积脏斑
+    patch = patch * 0.68 + med * 0.32
     return np.dstack([patch, np.clip(al, 0, 255)])
 
 
@@ -113,11 +126,17 @@ def paint_u6(stone, cop):
     uv = np.floor(base - yy).astype(int)           # v：自地面线向上计数
     ui = np.ones((H, 1), dtype=int) * ((np.arange(-PAD, W + PAD) % 192)[None, :])
 
-    # —— 墙身石砌面 ——
+    # —— 墙身石砌面（v7：加砖缝 + 勒脚）——
     face = (uv >= 0) & (uv <= H_BODY)
     st = tiled(stone, xx, uv)
     shade = 1.0 - 0.13 * np.clip((12 - uv) / 12.0, 0, 1)          # 墙根 AO
-    fcol = np.clip(st[..., :3] * shade[..., None], 0, 255)
+    row = np.floor_divide(uv, BRICK_H)
+    mortar = ((uv % BRICK_H) == 0) | (((xx + (row % 2) * (BRICK_W // 2)) % BRICK_W) == 0)
+    brick_sh = np.where(mortar, 0.84, 1.0)
+    plinth = uv < PLINTH
+    brick_sh = np.where(plinth, brick_sh * 0.86, brick_sh)
+    brick_sh = np.where(uv == 0, brick_sh * 0.78, brick_sh)
+    fcol = np.clip(st[..., :3] * shade[..., None] * brick_sh[..., None], 0, 255)
     img[face] = np.dstack([fcol, st[..., 3:4]])[face]
 
     # —— 压顶亮带（城台像素）——
@@ -126,31 +145,54 @@ def paint_u6(stone, cop):
     crow = np.clip(H_COP - dc, 0, H_COP - 1)
     img[cm] = cop[crow[cm], ui[cm]]
 
-    # —— 女墙身（连续实体，垛口齿根以下）——
-    band0 = H_BODY + H_COP
-    # —— 马道面（齿缝里透出的浅色走面；直接铺满，齿缝才不会漏出天空）——
+    # —— 马道面（v7：压成中灰；齿缝里透出的走面）——
     band0 = H_BODY + H_COP
     dw = uv - band0
     walkm = (dw > 0) & (dw <= H_WALK)
     st2 = tiled(stone, xx, uv)
-    cw = mono(st2[..., :3], 0.55, 1.0) * (0.62 + 0.10 * np.clip((H_WALK - dw) / H_WALK, 0, 1))[..., None]
-    img[walkm] = np.dstack([cw, st2[..., 3:4]])[walkm]
+    cw = mono(st2[..., :3], 0.55, 1.0) * (0.82 + 0.06 * np.clip((H_WALK - dw) / H_WALK, 0, 1))[..., None]
 
-    # —— 垛口齿（2026-12-06 改为程序化：一齿一格）——
-    # 旧版从城台反切「垛口带」平铺，但反切结果不是周期图案：一条带上只有零星几颗齿，
-    # 铺到墙上就出现整段无齿的平顶（用户截图）。改为按实测齿距 32（=1 格）程序化绘制：
-    # 齿身收灰压暗、齿顶留亮棱，齿缝透出浅灰马道 —— 与城台垛口的明暗关系一致。
-    dm = uv - (band0 + H_WALK)
-    slot = (xx % MER_PERIOD) < MER_W
-    merm = (dm > 0) & (dm <= H_MER) & slot
-    st3 = tiled(stone, xx, uv)
-    sh_m = 0.46 + 0.26 * np.clip(dm / H_MER, 0, 1)
-    sh_m = np.where(dm >= H_MER - 2, 0.92, sh_m)                     # 齿顶亮棱
-    sh_m = np.where((xx % MER_PERIOD) == MER_W - 1, sh_m * 0.72, sh_m)  # 齿右侧暗棱
-    cm3 = mono(st3[..., :3], 0.72, 1.0) * sh_m[..., None]
+    # 屏幕空间基准线：马道近沿（栏杆落脚）/ 远沿（垛口根）
+    y_near = base - band0          # 压顶亮带的上沿 = 马道近沿
+    y_far = base - (band0 + H_WALK)  # 马道远沿 = 垛口根
+
+    # —— 垛口齿（v7：宽齿窄缝；齿顶水平、齿身竖直，齿根沉进马道后由马道盖住）——
+    mer_x = xx % MER_PERIOD
+    slot = mer_x < MER_W
+    x_left = xx - mer_x
+    # 每颗齿的顶面取该齿中心的马道远沿再抬 H_MER → 齿顶水平，逐齿下台阶（参考图做法）
+    y_top = (H_TOP + 0.5 * (x_left + MER_W / 2)) - (band0 + H_WALK) - H_MER + (yy * 0)
+    merm = slot & (yy <= y_far + 3) & (yy > y_top)
+    st3 = tiled(stone, xx, yy)          # 屏幕坐标取样：齿面不拉丝
+    sh_m = np.full(yy.shape, 0.92)
+    sh_m = np.where(yy <= y_top + 3, 1.14, sh_m)                       # 齿顶受光面
+    sh_m = np.where(yy == y_top + 4, 0.80, sh_m)                       # 顶面下暗棱
+    sh_m = np.where(mer_x == 0, sh_m * 1.06, sh_m)                     # 左棱受光
+    sh_m = np.where(mer_x == MER_W - 1, sh_m * 0.74, sh_m)             # 右棱暗
+    cm3 = mono(st3[..., :3], 0.35, 1.0) * sh_m[..., None]
     img[merm] = np.dstack([np.clip(cm3, 0, 255), st3[..., 3:4]])[merm]
 
-    img[uv > band0 + H_WALK + H_MER] = 0
+    # 马道盖住齿根（连同齿根影）
+    img[walkm] = np.dstack([cw, st2[..., 3:4]])[walkm]
+    # 垛口投到马道上的斜影
+    gap_shadow = (mer_x >= MER_W) & (mer_x < MER_W + 12) & walkm
+    sel = img[gap_shadow]
+    img[gap_shadow] = np.hstack([sel[:, :3] * 0.72, sel[:, 3:4]])
+
+    # —— 朱红栏杆（v7 新增）：柱子落在马道近沿，双横杆 ——
+    rh = 12
+    rail_post = ((xx % RAIL_PERIOD) < RAIL_W) & (yy <= y_near - 1) & (yy > y_near - rh)
+    rail_top = (yy <= y_near - rh + 2) & (yy > y_near - rh)
+    rail_mid = (yy <= y_near - 6) & (yy > y_near - 7)
+    rail = (rail_post | rail_top | rail_mid) & (yy <= y_near) & (yy > y_far)
+    rcol = np.broadcast_to(VERMILION, rail.shape + (3,)).copy()
+    rcol = np.where((rail_post & ((xx % RAIL_PERIOD) == 0))[..., None], VERMILION_HI, rcol)
+    rcol = np.where((rail_post & ((xx % RAIL_PERIOD) == RAIL_W - 1))[..., None], VERMILION_DK, rcol)
+    rcol = np.where((rail_top & (yy == y_near - rh))[..., None], VERMILION_HI, rcol)
+    ra = np.dstack([rcol, np.full(rail.shape, 255.0)])
+    img[rail] = ra[rail]
+
+    img[yy < y_top] = 0
 
     res = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
     soft = np.array(res.filter(ImageFilter.GaussianBlur(0.5))).astype(np.float64)
@@ -164,7 +206,6 @@ def paint_u6(stone, cop):
 def main():
     os.makedirs(DST, exist_ok=True)
     stone = sample_stone()
-    Image.fromarray(np.clip(stone, 0, 255).astype(np.uint8)).save(ROOT + '/tools/_wall_stone_patch.png')
 
     cop = sample_coping()
     u6 = paint_u6(stone, cop)
@@ -189,8 +230,8 @@ def main():
     cv.alpha_composite(gk, (BX - 320 - 536, BY - 32 - 656))
     cv.alpha_composite(seg, (BX - 192, BY - (Hh - 1)))
     cv.alpha_composite(seg, (BX, BY + 96 - (Hh - 1)))
-    cv.convert('RGB').save(ROOT + '/tools/_wall_cmp_v4.png')
-    print('对照图 → tools/_wall_cmp_v4.png')
+    cv.convert('RGB').save(ROOT + '/tools/_wall_cmp.png')
+    print('对照图 → tools/_wall_cmp.png')
 
 
 if __name__ == '__main__':
