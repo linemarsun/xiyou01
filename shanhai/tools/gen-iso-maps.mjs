@@ -660,10 +660,13 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       prop('palace_hall_s', 16, 38, 4, 4);
       prop('palace_hall_s', 44, 38, 4, 4);
       prop('pagoda', 44, 20, 3, 3);
-      // 宫苑曲水 + 置石 + 松柏
+      // 宫苑曲水 + 置石 + 松柏 + 垂柳（洛阳风）
       rect(20, 46, 10, 3, (x, y) => setT(x, y, 'ground_water'));
       prop('rock', 19, 47, 1, 1, { variant: 'moss' });
       prop('rock', 30, 47, 1, 1, { variant: 'moss' });
+      for (const [gx, gy] of [[18, 45], [24, 45], [31, 45], [18, 49], [28, 49]]) {
+        prop('tree', gx, gy, 1, 1, { variant: 'willow' });
+      }
       for (const [gx, gy] of [[14, 20], [19, 20], [14, 26], [14, 32], [48, 26], [48, 32], [24, 50], [34, 50]]) {
         prop('tree', gx, gy, 1, 1, { variant: 'pine' });
       }
@@ -712,22 +715,34 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
         }
       }
 
-      // ===== 御河：南坊横贯运河 + 三座白玉桥（桥面全格可穿行）=====
-      rect(6, 89, 116, 3, (x, y) => setT(x, y, 'ground_water'));
-      prop('bridge', 61, 87, 3, 5);
-      prop('bridge', 22, 87, 3, 5);
-      prop('bridge', 88, 87, 3, 5);
-      for (const [gx, gy] of [[59, 85], [65, 85], [59, 93], [65, 93]]) tryProp('lantern_post', gx, gy, 1, 1);
-      for (const [gx, gy] of [[20, 85], [90, 85], [20, 93], [90, 93]]) tryProp('rock', gx, gy, 1, 1, { variant: 'moss' });
-      // 河岸柳树：北岸（运河后方）密植、南岸（前方）疏植——南岸树会整排遮住水面
+      // ===== 御河：南坊横贯运河（加宽到 5 格）+ 三座白玉桥（桥面全格可穿行）=====
+      rect(6, 88, 116, 5, (x, y) => setT(x, y, 'ground_water'));
+      prop('bridge', 61, 88, 3, 5);
+      prop('bridge', 22, 88, 3, 5);
+      prop('bridge', 88, 88, 3, 5);
+      for (const [gx, gy] of [[59, 86], [65, 86], [59, 94], [65, 94]]) tryProp('lantern_post', gx, gy, 1, 1);
+      for (const [gx, gy] of [[20, 86], [90, 86], [20, 94], [90, 94]]) tryProp('rock', gx, gy, 1, 1, { variant: 'moss' });
+      // 河岸垂柳：北岸密植、南岸疏植（换成柳树，洛阳水岸的识别特征）
       const bridgeHead = (x) => (x >= 18 && x <= 26) || (x >= 57 && x <= 67) || (x >= 84 && x <= 92);
       for (let x = 8; x < 120; x += 6) {
         if (bridgeHead(x)) continue;
-        tryProp('tree', x, 88, 1, 1, { variant: 'leaf' });
+        tryProp('tree', x, 87, 1, 1, { variant: 'willow' });
       }
       for (let x = 11; x < 120; x += 12) {
         if (bridgeHead(x)) continue;
-        tryProp('tree', x, 93, 1, 1, { variant: 'leaf' });
+        tryProp('tree', x, 94, 1, 1, { variant: 'willow' });
+      }
+
+      // ===== 南坊荷池（新增水面）：民居间的低洼水塘 + 石岸 + 岸柳 =====
+      rect(37, 106, 20, 14, (x, y) => setT(x, y, 'ground_stone'));
+      rect(38, 107, 18, 12, (x, y) => setT(x, y, 'ground_water'));
+      // 抹掉四角，避免生硬的矩形边
+      for (const [gx, gy] of [[38, 107], [55, 107], [38, 118], [55, 118]]) setT(gx, gy, 'ground_stone');
+      for (const [gx, gy] of [[36, 105], [56, 105], [36, 120], [56, 120], [45, 105], [45, 120]]) {
+        tryProp('rock', gx, gy, 1, 1, { variant: 'moss' });
+      }
+      for (const [gx, gy] of [[36, 107], [57, 110], [36, 118], [57, 117], [46, 104], [46, 121]]) {
+        tryProp('tree', gx, gy, 1, 1, { variant: 'willow' });
       }
 
       // ===== 市集横巷（y70..73）：双坊门 + 货箱/井/碑——不用摊棚（画风统一）=====
@@ -749,6 +764,11 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       }
       for (const [gx, gy] of [[2, 20], [2, 100], [20, 2], [100, 2], [125, 30], [125, 100], [20, 125], [100, 125]]) {
         tryProp('tree', gx, gy, 1, 1, { variant: 'leaf' });
+      }
+      // 桃花点缀（洛阳风）：广场/街口/水岸；tryProp 只在空位落点
+      for (const [gx, gy] of [[57, 17], [72, 36], [20, 57], [44, 60], [44, 68], [52, 74],
+        [72, 68], [80, 74], [30, 94], [70, 94], [2, 20], [125, 100], [34, 106], [58, 112]]) {
+        tryProp('tree', gx, gy, 1, 1, { variant: 'blossom' });
       }
     },
   },

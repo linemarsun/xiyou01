@@ -123,8 +123,8 @@ def water_to_jade(rgb):
     h, s, v = rgb_to_hsv(rgb)
     m = (h > 150) & (h < 260) & (s > 0.10)
     h2 = 160 + (h - 200) * 0.10
-    s2 = np.clip(s * 0.85 + 0.12, 0, 0.62)
-    v2 = v * 0.82
+    s2 = np.clip(s * 0.80 + 0.10, 0, 0.52)
+    v2 = v * 0.96
     new = hsv_to_rgb(h2, s2, np.clip(v2, 0, 1))
     return np.where(m[..., None], new, rgb)
 
@@ -140,22 +140,47 @@ def green_to_blossom(rgb):
     return np.where(m[..., None], new, rgb)
 
 
+def add_ripples(arr, seed=11):
+    """水面加等距方向的细波纹（亮/暗各几道），否则平铺出来是一块死绿。"""
+    from PIL import ImageDraw
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    W, H = img.size
+    overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(overlay)
+    rng = np.random.default_rng(seed)
+    for light in (True, False):
+        for _ in range(9 if light else 5):
+            x = float(rng.uniform(W * 0.14, W * 0.86))
+            y = float(rng.uniform(H * 0.22, H * 0.78))
+            ln = float(rng.uniform(10, 26))
+            a = int(rng.uniform(70, 120)) if light else int(rng.uniform(36, 66))
+            col = (206, 240, 226, a) if light else (18, 74, 58, a)
+            d.line([(x - ln * 0.5, y - ln * 0.25), (x + ln * 0.5, y + ln * 0.25)], fill=col, width=1)
+    ov = np.array(overlay).astype(np.float64)
+    base_a = arr[..., 3:4] / 255.0
+    ov[..., 3:4] *= base_a                          # 只在菱形内可见
+    img2 = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    out = Image.alpha_composite(img2, Image.fromarray(ov.astype(np.uint8)))
+    return np.array(out).astype(np.float64)
+
+
 # —— 各素材的换色方案 ——
 PLAN = {
-    # 建筑：金顶 → 青绿琉璃；城台石身 → 青灰
-    'palace_hall': [('roof', 1.0), ('stone', 0.0)],
-    'palace_hall_s': [('roof', 1.0)],
-    'palace_corner': [('roof', 1.0)],
-    'palace_gate': [('roof', 1.0), ('stone', 0.55)],
-    'hall': [('roof', 1.0), ('stone', 0.45)],
-    'pagoda': [('roof', 1.0), ('stone', 0.35)],
+    # 皇宫：保留明黄琉璃瓦（用户 2026-12-06 明确：皇宫仍用明黄），只做石身微调
+    'palace_hall': [],
+    'palace_hall_s': [],
+    'palace_corner': [],
+    'palace_gate': [],
+    # 城墙城台 / 官署 / 塔：青绿琉璃
     'gate_keep': [('roof', 1.0), ('stone', 1.0)],
     'gate_keep_se': [('roof', 1.0), ('stone', 1.0)],
-    # 宫墙：金压顶 → 青瓦
-    'palace_wall_u6': [('roof', 1.0)],
-    'palace_wall_v6': [('roof', 1.0)],
-    'palace_wall_u2': [('roof', 1.0)],
-    'palace_wall_v2': [('roof', 1.0)],
+    'hall': [('roof', 1.0), ('stone', 0.45)],
+    'pagoda': [('roof', 1.0), ('stone', 0.35)],
+    # 宫墙：黄琉璃压顶回到原图
+    'palace_wall_u6': [],
+    'palace_wall_v6': [],
+    'palace_wall_u2': [],
+    'palace_wall_v2': [],
     # 地面
     'ground_stone': [('ground', 1.0)],
     'ground_stone_a': [('ground', 1.0), ('moss', 0.10)],
@@ -170,9 +195,9 @@ PLAN = {
     'tree_leaf': [('tree', 1.0)],
     'tree_blossom': [('blossom', 1.0)],
     # 水（xiqi 原本没有，从 city 线取源）
-    'ground_water': [('water', 1.0)],
-    'ground_water_a': [('water', 1.0)],
-    'ground_water_b': [('water', 1.0)],
+    'ground_water': [('water', 1.0), ('ripple', 1.0)],
+    'ground_water_a': [('water', 1.0), ('ripple', 1.0)],
+    'ground_water_b': [('water', 1.0), ('ripple', 1.0)],
 }
 
 
@@ -229,6 +254,8 @@ def main():
                 rgb = water_to_jade(rgb)
             elif op == 'blossom':
                 rgb = green_to_blossom(rgb)
+            elif op == 'ripple':
+                rgb = add_ripples(np.dstack([rgb, a]))[..., :3]
         save(np.dstack([np.clip(rgb, 0, 255), a]), name)
         print('styled', name)
 
