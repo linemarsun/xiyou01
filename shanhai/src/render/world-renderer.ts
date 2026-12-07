@@ -136,6 +136,13 @@ export class WorldRenderer {
   private fgDefs: ForegroundDef[] = [];
   private fgSprites = new Map<string, Sprite>();
   private player!: Actor;
+  /**
+   * 玩家被建筑压住时，叠在建筑上方的「人影副本」。
+   * 主角色永远 alpha 1、留在正常深度里（被建筑自然挡住）；只有这一份是半透明的，
+   * 所以**只有真正被建筑盖住的那一块**发虚，露在建筑外面的部分照常实心
+   * （副本与主角色像素完全重合，实心区叠一层同色半透明 = 原色，看不出双影）。
+   */
+  private playerGhost: Sprite | null = null;
   private pet: Actor | null = null;
   private npc: Actor | null = null;
   private tavern: Actor | null = null;
@@ -279,6 +286,17 @@ export class WorldRenderer {
     // 玩家
     this.player = this.buildActor(this.gs.px, this.gs.py, this.gs.classId, SCALE.player, manifest);
     this.world.addChild(this.player.root);
+
+    // 人影副本：与主角同一个贴图帧、同锚点同缩放，只有 alpha 不同。
+    // 平时隐藏；被建筑压住时抬到建筑之上，于是「重叠处」才出现半透明人影，
+    // 没被压住的部分由主角色自己以不透明方式呈现。
+    const ghost = new Sprite(this.player.sprite.texture);
+    ghost.anchor.copyFrom(this.player.sprite.anchor);
+    ghost.scale.copyFrom(this.player.sprite.scale);
+    ghost.alpha = 0;
+    ghost.visible = false;
+    this.playerGhost = ghost;
+    this.world.addChild(ghost);
     // 切图 / 战斗返回都可能落（或存档）在出口触发圈内：这些出口先屏蔽，走开后才重新生效
     this.exitSuppressed = new Set(exitsSuppressedOnArrival(this.map, this.getPlayerPos()));
 
@@ -1296,22 +1314,24 @@ export class WorldRenderer {
   }
 
   /**
-   * 遮挡处理：角色被高构件（房屋/树木/城门/鼓楼/城墙）挡住时，**不淡化建筑**，
-   * 而是把**玩家自己**淡成半透明、并抬到遮挡物之上，让人影从建筑表面透出来。
+   * 遮挡处理（2026-12-07 改为「只虚重叠的那一块」）：
+   * - **主角色永远 alpha 1**，留在原本的深度位置，被建筑自然挡住；
+   * - **人影副本**（同贴图帧 / 同锚点 / 同缩放 / 同朝向）平时隐藏，只在玩家被高构件压住时
+   *   抬到建筑之上（zIndex = 覆盖构件最大 z + 1）并淡到 CHAR_OCCLUDE_ALPHA。
    *
-   * 依据（2026-12-06 参考图核对）：参考图里屋顶的瓦楞纹理从人物身上原样穿过、对比度没有衰减，
-   * 变淡的是人物本体 —— 即「建筑不动，人物变虚并置顶」。早先的实现反了（整栋建筑淡到 0.72），
-   * 结果是半条街像玻璃、人物只剩 28% 反而看不清。
+   * 结果：只有**与建筑真正重叠**的那部分发虚，露在建筑外面的头肩/身体照常实心。
+   * 副本与主角色像素严格重合，实心区等于「原色 + 35% 同色」= 原色，不会出现双影或描边。
    *
-   * 约束：
-   * - 只在玩家投影点真的落在构件贴图矩形内时触发（垂直落在高度区间、水平落在足迹投影半宽内）；
-   * - 只针对 height > 120 的高构件，地面/矮栏不参与；
-   * - zIndex 取所有覆盖构件里最靠镜头的那个 +1，走出遮挡后由 tick 里的 `root.zIndex = root.y` 复位；
-   * - 过渡仍按 dt*12 平滑，避免进出门洞时瞬间闪烁。
+   * 依据：参考图（大话2 屋顶挡人）里瓦楞从人身上原样穿过，说明淡的是人物自己、建筑不动；
+   * 而人物在**没被挡住**的部分仍是实心的 —— 整只人一起变虚才是错的。
+   *
+   * 触发条件不变：只对 height > 120 的高构件，且玩家投影点落在其贴图矩形内
+   * （垂直在高度区间、水平在足迹投影半宽内）。过渡 dt×12，进出遮挡不闪。
    */
   private updateOccluders(dt: number): void {
     const p = this.player?.root;
-    if (!p) return;
+    const ghost = this.playerGhost;
+    if (!p || !ghost) return;
     const step = Math.min(1, dt * 12);
     // 找出真正压住玩家的最高构件（z 越大越靠镜头）
     let topZ = Number.NEGATIVE_INFINITY;
@@ -1323,12 +1343,25 @@ export class WorldRenderer {
         && Math.abs(p.x - unit.x) < unit.halfW;
       if (covered && unit.z > topZ) topZ = unit.z;
     }
-    const hidden = topZ > Number.NEGATIVE_INFINITY;
-    const target = hidden ? CHAR_OCCLUDE_ALPHA : 1;
-    if (Math.abs(p.alpha - target) < 0.01) p.alpha = target;
-    else p.alpha += (target - p.alpha) * step;
-    // 半透明的人影要画在遮挡物之上，否则会被不透明的建筑彻底盖住
-    if (hidden) p.zIndex = topZ + 1;
+    // 每帧都对齐主角色（含衰减期）：当前帧贴图、朝向、tint、落点
+    const s = this.player.sprite;
+    ghost.texture = s.texture;
+    ghost.scale.set(s.scale.x, s.scale.y);
+    ghost.tint = s.tint;
+    ghost.x = p.x;
+    ghost.y = p.y;
+    if (topZ > Number.NEGATIVE_INFINITY) {
+      ghost.zIndex = topZ + 1;
+      ghost.visible = true;
+      ghost.alpha += (CHAR_OCCLUDE_ALPHA - ghost.alpha) * step;
+      if (Math.abs(ghost.alpha - CHAR_OCCLUDE_ALPHA) < 0.01) ghost.alpha = CHAR_OCCLUDE_ALPHA;
+    } else if (ghost.visible) {
+      ghost.alpha += (0 - ghost.alpha) * step;
+      if (ghost.alpha < 0.01) {
+        ghost.alpha = 0;
+        ghost.visible = false;
+      }
+    }
   }
 
   /**
@@ -1629,6 +1662,7 @@ export class WorldRenderer {
       groundCells: number; blockedCells: number; units: number; visible: number; visibleSprites: number; modules: number;
       playerCell: { gx: number; gy: number }; playerZ: number; walkable: boolean;
       playerAnim: { name: string; frame: number; frames: number; speed: number };
+      occlude: { ghostVisible: boolean; ghostAlpha: number; ghostZ: number };
     } | null;
   } {
     const g = this.isoLayout?.grid;
@@ -1657,6 +1691,12 @@ export class WorldRenderer {
           frame: this.player.sprite.currentFrame,
           frames: this.player.sprite.textures.length,
           speed: this.player.sprite.animationSpeed,
+        },
+        // 遮挡调试：半透明人影副本的实时状态（visible=false 表示当前没被建筑压住）
+        occlude: {
+          ghostVisible: !!this.playerGhost?.visible,
+          ghostAlpha: this.playerGhost ? Math.round(this.playerGhost.alpha * 100) / 100 : 0,
+          ghostZ: this.playerGhost ? this.playerGhost.zIndex : 0,
         },
       } : null,
     };
