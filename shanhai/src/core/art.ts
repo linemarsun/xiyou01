@@ -205,6 +205,18 @@ export const ISO_HW_MAPS = new Set(['wild_heifeng', 'wild_luanzang', 'wild_shanx
 export const ISO_CITY_MAPS = new Set(['zhaoge', 'taoyuan']);
 
 /**
+ * 城市画风野外图（2026-12-09 穿云岭按西岐画风统一）：借 city/ 的「自然材质」线
+ * （草/石板/水/松柏/山石/灯杆/石碑/石桥/牌坊/大殿/木箱），优先级压过 hw/ 手绘线；
+ * city 独占地标（monument/bell_tower/pagoda 等）不在白名单，不外借野外。
+ */
+export const ISO_CITY_STYLE_MAPS = new Set(['wild_heifeng']);
+const CITY_STYLE_TYPES = new Set([
+  'ground_grass', 'ground_stone', 'ground_water', 'ground_dirt',
+  'tree', 'rock', 'lantern_post', 'stele', 'bridge', 'crate', 'well', 'incense',
+  'gate_arch', 'hall',
+]);
+
+/**
  * 西岐专用素材线（2026-12-04 用户要求「全部建筑统一重绘 + 石板暖米白 / 树木明亮绿 / 草地鲜绿」）：
  * iso/xiqi/ 存放按参考图重绘的贴图（宫殿系原位换皮、城墙/城台、地面与松树配色校正）。
  * 只对 mapId='taoyuan' 前置命中，朝歌与野外图完全不受影响；缺图回落 city/ 与公共贴图。
@@ -228,6 +240,10 @@ export function isoModuleCandidates(type: string, variant?: string, facing?: str
   }
   if (mapId && ISO_CITY_MAPS.has(mapId)) {
     urls = [...urls.map((u) => u.replace('/assets/art/iso/', '/assets/art/iso/city/')), ...urls];
+  }
+  // 城市画风野外图：只对白名单材质前置 city/ 候选（压过 hw/），缺图自然回落 hw/ 与公共贴图
+  if (mapId && ISO_CITY_STYLE_MAPS.has(mapId) && CITY_STYLE_TYPES.has(base0)) {
+    urls = [...out.map((u) => u.replace('/assets/art/iso/', '/assets/art/iso/city/')), ...urls];
   }
   if (mapId && ISO_XIQI_MAPS.has(mapId)) {
     urls = [...urls.map((u) => u.replace('/assets/art/iso/', '/assets/art/iso/xiqi/')), ...urls];

@@ -171,21 +171,22 @@ interface BaseLayout {
 /**
  * 等距图的尺寸与 bounds 由各自 ISO_GRIDS 推导（见 expandMap），这里只写格坐标。
  * 出入口一般贴在格网边界带：gx ∈ {1, cols-2} 或 gy ∈ {1, rows-2}；
- * 例外：西岐城的出城口嵌在北城墙线上（城门券洞 gx=62, gy≈4），以画面城门为准。
+ * 例外：西岐城的四个出城口改放在城门口内侧（2026-12-09：路牌内移到城台贴着的城内一格，
+ * 北门券洞 gx=61..66 → 路牌 (62,10)，玩家不出墙即触发，免去「穿墙才能切图」）。
  * 成对的路牌互为对方落点，玩家一进图就站在回程路牌上。
  */
 const BASE_MAPS: Record<string, BaseLayout> = {
   taoyuan: {
     name: '西岐城', scene: 'taoyuan',
-    // 128×128 城制样板；北城门券洞在 cell(62,4)（城墙线 gy≈4），
-    // 路牌放门洞北沿 cell(62,3)：城内北上穿过券洞即触发，与画面城门严格对齐
+    // 128×128 城制样板；北城门城台 cell(58,4) 12×6（券洞 gx61..66 gy4..9），
+    // 路牌放城台内侧贴一格 cell(62,10)：城内北上到城门口即触发，不再穿墙出城
     iso: { layout: 'iso/taoyuan.json' },
     spawns: [],
     exits: [
-      isoExit('taoyuan', 62, 3, 'wild_heifeng', 32, 1, '穿云岭古道'),
-isoExit('taoyuan', 126, 64, 'xidacamp', 48, 70, '西岐大营'),
-      isoExit('taoyuan', 62, 126, 'wild_yunmeng', 50, 1, '云梦泽'),
-isoExit('taoyuan', 1, 64, 'panxi', 86, 44, '磻溪'),
+      isoExit('taoyuan', 62, 10, 'wild_heifeng', 32, 1, '穿云岭古道'),
+      isoExit('taoyuan', 117, 64, 'xidacamp', 48, 70, '西岐大营'),
+      isoExit('taoyuan', 62, 121, 'wild_yunmeng', 50, 1, '云梦泽'),
+      isoExit('taoyuan', 10, 64, 'panxi', 86, 44, '磻溪'),
     ],
     npc: isoNpc('taoyuan', 60, 34, '姜子牙'),
     tavern: isoNpc('taoyuan', 34, 72, '西岐酒肆掌柜'),
@@ -205,7 +206,7 @@ isoExit('taoyuan', 1, 64, 'panxi', 86, 44, '磻溪'),
       isoSpawn('wild_heifeng', 116, 62, ['heixiong']),
     ],
     exits: [
-      isoExit('wild_heifeng', 32, 1, 'taoyuan', 62, 3, '西岐城'),
+      isoExit('wild_heifeng', 32, 1, 'taoyuan', 62, 10, '西岐城'),
 isoExit('wild_heifeng', 126, 62, 'wild_shanxiao', 1, 52, '骷髅山白骨洞'),
   isoExit('wild_heifeng', 64, 94, 'wild_kunlun', 60, 1, '昆仑山道'),
   isoExit('wild_heifeng', 1, 62, 'fengmingshan', 40, 1, '凤鸣山'),
@@ -275,7 +276,7 @@ isoExit('difu', 78, 48, 'mianchi', 70, 1, '渑池县'),
       isoSpawn('wild_yunmeng', 70, 70, ['kulou', 'shuiyao']),
     ],
     exits: [
-      isoExit('wild_yunmeng', 50, 1, 'taoyuan', 62, 126, '西岐城'),
+      isoExit('wild_yunmeng', 50, 1, 'taoyuan', 62, 121, '西岐城'),
       isoExit('wild_yunmeng', 1, 44, 'panxi', 1, 40, '磻溪'),
     ],
   },
@@ -380,7 +381,7 @@ isoExit('fengmingshan', 40, 1, 'wild_heifeng', 1, 62, '穿云岭古道'),
     spawns: [],
     exits: [
   isoExit('xidacamp', 48, 1, 'jiepaiguan', 44, 78, '界牌关'),
-  isoExit('xidacamp', 48, 70, 'taoyuan', 126, 64, '西岐城'),
+  isoExit('xidacamp', 48, 70, 'taoyuan', 117, 64, '西岐城'),
   isoExit('xidacamp', 1, 44, 'fengmingshan', 78, 40, '凤鸣山'),
     ],
     npc: isoNpc('xidacamp', 48, 40, '南宫适'),
@@ -589,7 +590,7 @@ isoExit('nvwagong', 86, 44, 'difu', 78, 48, '朝歌 · 鹿台'),
     iso: { layout: 'iso/panxi.json' },
     spawns: [],
     exits: [
-      isoExit('panxi', 86, 44, 'taoyuan', 1, 64, '西岐城'),
+      isoExit('panxi', 86, 44, 'taoyuan', 10, 64, '西岐城'),
       isoExit('panxi', 44, 1, 'fengmingshan', 40, 78, '凤鸣山'),
 isoExit('panxi', 44, 94, 'zhongnanshan', 44, 102, '终南山'),
 isoExit('panxi', 1, 40, 'wild_yunmeng', 1, 44, '云梦泽'),

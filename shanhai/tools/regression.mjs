@@ -844,7 +844,7 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   ok(palaceSegs >= 24, `朱红宫墙段 ${palaceSegs} 件`);
   eq(count('gate_keep'), 4, '四向城门各一座城台门楼');
   const gateSet = new Set(pick('gate_keep').map((g) => `${g.gx},${g.gy},${iso.isoSize(g).w}x${iso.isoSize(g).h}`));
-  ok(gateSet.has('58,4,12x6'), '北门城台 (58,4,12×6) 与 (62,3) 出口路牌同轴');
+  ok(gateSet.has('58,4,12x6'), '北门城台 (58,4,12×6) 与 (62,10) 出口路牌同轴');
   ok(gateSet.has('58,122,12x6') && gateSet.has('4,58,6x12') && gateSet.has('118,58,6x12'), '南/西/东门城台对准主街');
   eq(count('palace_corner'), 4, '宫城四角楼 4 座');
   eq(count('gate_arch'), 0, '窄券洞城门不再作为城门（贴图留给牌坊）');
@@ -921,7 +921,8 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
     const p = iso.cellToWorld(layout.grid, gx, gy);
     return iso.isoWalkable(col, layout.grid, p.x, p.y);
   };
-  ok(walk(62, 3), '北门出口路牌 (62,3) 可走');
+  ok(walk(62, 10), '北门出口路牌 (62,10)（城门口内侧）可走');
+  ok(walk(62, 3), '北门外散步点 (62,3) 仍可走（不再承担切图触发）');
   ok(walk(62, 5) && walk(62, 6) && walk(62, 7), '北门城台券洞贯通');
   ok(walk(65, 6) && walk(63, 6) && walk(61, 6) && walk(66, 6), '北门券洞 6 列宽全通');
   ok(!walk(60, 6) && !walk(67, 6), '北门城台边缘两列阻挡');
@@ -942,9 +943,9 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   ok(iso.isoWalkable(col, layout.grid, m.npc.x, m.npc.y), '姜子牙站位可走');
   ok(iso.isoWalkable(col, layout.grid, m.tavern.x, m.tavern.y), '酒肆掌柜站位可走');
   for (const e of m.exits) ok(iso.isoWalkable(col, layout.grid, e.x, e.y), `路牌 ${e.label} 可走`);
-  ok(iso.findIsoPath(col, layout.grid, { gx: 60, gy: 34 }, { gx: 62, gy: 3 }) !== null, 'A* 姜子牙 → 北门路牌');
-  ok(iso.findIsoPath(col, layout.grid, { gx: 62, gy: 3 }, { gx: 62, gy: 90 }) !== null, 'A* 北门 → 御河主桥');
-  ok(iso.findIsoPath(col, layout.grid, { gx: 34, gy: 72 }, { gx: 126, gy: 64 }) !== null, 'A* 酒肆掌柜 → 东门路牌');
+  ok(iso.findIsoPath(col, layout.grid, { gx: 60, gy: 34 }, { gx: 62, gy: 10 }) !== null, 'A* 姜子牙 → 北门路牌');
+  ok(iso.findIsoPath(col, layout.grid, { gx: 62, gy: 3 }, { gx: 62, gy: 90 }) !== null, 'A* 北门外 → 穿券洞 → 御河主桥');
+  ok(iso.findIsoPath(col, layout.grid, { gx: 34, gy: 72 }, { gx: 117, gy: 64 }) !== null, 'A* 酒肆掌柜 → 东门路牌');
   // 兜底出生点（出生地已迁至朝歌）：旧西岐老出生点 tile(16,32) 已入宫城，改用姜子牙旁广场
   const fallback = iso.cellToWorld(layout.grid, 60, 34);
   ok(world.isWalkable(m, fallback.x, fallback.y), '兜底出生点在 bounds 内');
@@ -1005,8 +1006,13 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   // city 专用线：西岐与朝歌共享（ISO_CITY_MAPS）；monument 只存在于 city/ 下
   ok(art.isoModuleCandidates('monument', undefined, undefined, 'taoyuan').some((u) => u.includes('/iso/city/monument.png')),
     'monument 命中 city 专用线');
+  // 穿云岭「城市画风野外图」：只借 city 自然材质（压过 hw/），city 独占地标不外借
+  ok(art.isoModuleCandidates('tree', 'pine', undefined, 'wild_heifeng')[0].includes('/iso/city/tree_pine.png'),
+    '穿云岭松柏命中 city 自然材质线（西岐画风统一）');
+  ok(art.isoModuleCandidates('ground_stone', undefined, undefined, 'wild_heifeng')[0].includes('/iso/city/'),
+    '穿云岭石板命中 city 自然材质线');
   ok(!art.isoModuleCandidates('monument', undefined, undefined, 'wild_heifeng').some((u) => u.includes('/iso/city/')),
-    '野外图不命中 city 专用线');
+    'city 独占地标（monument 等）不外借野外');
 });
 
 test('怪组与出口落在各图自己的可行走区内，且沿专属路网铺开', () => {
@@ -1101,10 +1107,14 @@ function isoScene(id) {
 /** 格坐标 → 世界坐标必须按「该图自己的格网」换算 */
 const isoAt = (id, gx, gy) => iso.cellToWorld(world.isoGridOf(id), gx, gy);
 const countType = (id, type) => isoScene(id).layout.items.filter((i) => i.type === type).length;
-/** 边界带：距任意一条边 ≤1 格；云京北门嵌在城墙线上（宽城门楼 x59..68，券洞 gy4..6），门洞一带视作边界 */
+/** 边界带：距任意一条边 ≤1 格；西岐城四向城门内外一带视作边界（2026-12-09 路牌内移到城门口内侧） */
 const isBorder = (id, gx, gy) => {
   const g = world.isoGridOf(id);
-  if (id === 'taoyuan' && gx >= 59 && gx <= 68 && gy >= 1 && gy <= 5) return true;
+  if (id === 'taoyuan') {
+    // 北/南门城台 12×6（gx58..69，路牌 gy10 / gy121）+ 东/西门城台 6×12（gy58..69，路牌 gx117 / gx10）
+    if (gx >= 59 && gx <= 68 && (gy <= 11 || gy >= 120)) return true;
+    if (gy >= 57 && gy <= 70 && (gx <= 11 || gx >= 116)) return true;
+  }
   return gx <= 1 || gy <= 1 || gx >= g.cols - 2 || gy >= g.rows - 2;
 };
 
@@ -1124,6 +1134,10 @@ test('一景一制：五图各有独立格网，尺寸/形状参考云京但互�
     ok(m.w >= 8192 * 0.6 && m.w <= 8192, `${m.name} 宽 ${m.w} 与云京同量级`);
     ok(m.h >= 4096 * 0.6 && m.h <= 4096, `${m.name} 高 ${m.h} 与云京同量级`);
     shapes.add(`${g.cols}x${g.rows}`);
+    // 画风契约（2026-12-09）：house 的 wood 变体贴图缺失，回退到粗黑描边卡通版
+    // house_4x4_*.png，与全局精致写实风冲突 —— 任何地图都不允许再出现
+    ok(!(isoScene(id).layout.items.some((i) => i.type === 'house' && i.variant === 'wood')),
+      `${m.name} 无 wood 变体民居（卡通风贴图缺失，禁止回退）`);
   }
   // 2026-12-01 朝歌扩图 96×96 → 128×128，与西岐云京同级同规格（两座帝京 8192×4096），
   // 其余 28 图形状仍互不相同 → 唯一形状数 29
@@ -1468,7 +1482,7 @@ test('青崖山道主题构件齐全，怪组与出口按格网锚定', () => {
   ok(n('bridge') >= 2, '跨溪石桥');
   ok(n('tree') >= 200, `山林 ${n('tree')} 棵`);
   ok(n('rock') >= 60, '山石');
-  ok(n('paifang') >= 2 && n('house') >= 2, '山门 / 崖口牌坊与屋舍');
+  ok(n('paifang') >= 2 && n('house') >= 1, '山门 / 崖口牌坊与屋舍（wood 卡通房已移除）');
   ok(n('stele') >= 5 && n('lantern_post') >= 5, '石碑与灯柱点景');
   const heifeng = world.WORLD_MAPS.wild_heifeng;
   ok(heifeng.spawns.length >= 8, `怪组 ${heifeng.spawns.length} 组沿栈道铺开`);
@@ -1619,7 +1633,8 @@ test('西岐建筑不压窄带道路，道路也没有被整截面堵死', () =>
 
 test('五张地图的树木变体都有真实 PNG，且贴图为带透明通道的合法文件', () => {
   const dir = path.join(ROOT, 'public/assets/art', 'iso');
-  const ids = ['taoyuan', 'wild_heifeng', 'wild_luanzang', 'wild_shanxiao', 'difu'];
+  // 2026-12-09 穿云岭改西岐画风（leaf→pine）后，leaf 由昆仑山道代表；三形覆盖不缺
+  const ids = ['taoyuan', 'wild_heifeng', 'wild_luanzang', 'wild_shanxiao', 'difu', 'wild_kunlun'];
   const variants = new Set();
   for (const id of ids) {
     const layout = JSON.parse(readFileSync(path.join(dir, `${id}.json`), 'utf8'));

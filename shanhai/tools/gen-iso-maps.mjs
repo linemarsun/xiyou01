@@ -43,20 +43,23 @@ function mulberry32(seed) {
 /**
  * 每图的完整定义。anchors 一般落在边界带（距边 ≤1 格）：
  *   gx ∈ {1, cols-2} 或 gy ∈ {1, rows-2}。
- * 例外：西岐城的出城口嵌在北城墙线上（城门券洞 gx=62, gy≈4），路牌/落点取门洞 (62,3)。
+ * 例外：西岐城的四个出城口改放在城门口内侧（2026-12-09 内移）：
+ *   北门城台 (58,4) 12×6 券洞 gx61..66 gy4..9 → 路牌 (62,10)；南门 (62,121)；西门 (10,64)；东门 (117,64)。
+ *   玩家不出墙即触发切图，跨图落点同样落在城门口内侧（落地保护会先屏蔽回程圈）。
  * 拓扑（成对的路牌互为对方落点，玩家一进图就站在回程路牌上）：
- *   西岐城城门(62,3) ⇄ 山道(32,1)
+ *   西岐城城门内(62,10) ⇄ 山道(32,1)
  *   山道(1,62) ⇄ 黄泉(11,1)      山道(126,62) ⇄ 洞天(1,52)
- *   黄泉(73,126) ⇄ 地府(40,1)     地府(40,110) → 西岐城城门(62,3)（单向还阳）
+ *   黄泉(73,126) ⇄ 地府(40,1)     地府(40,110) → 西岐城城门内(62,10)（单向还阳）
  */
 const THEMES = [
   {
     id: 'wild_heifeng', name: '穿云岭古道', seed: 20261109,
     cols: 128, rows: 96,
     base: 'ground_grass', signature: 'switchback-ridge',
-    tagline: '盘山之字栈道 · 三溪石桥 · 林海',
-    treeVariant: 'leaf', rockVariant: 'moss',
-    decoDensity: 0.050, lampStep: 12,
+    tagline: '松柏官道 · 之字盘山 · 石桥涧溪',
+    // 2026-12-09 西岐画风统一：松柏（西岐同款 tree_pine）+ 石板官道 + 灯杆成列（lampStep 8 同西岐）
+    treeVariant: 'pine', rockVariant: 'moss',
+    decoDensity: 0.050, lampStep: 8,
     deco: [['tree', 0.64], ['rock', 0.30], ['lantern_post', 0.03], ['crate', 0.015], ['stele', 0.015]],
     anchors: {
       spawns: [
@@ -70,7 +73,7 @@ const THEMES = [
         { gx: 116, gy: 62, group: ['heixiong'] },
       ],
       exits: [
-        { gx: 32, gy: 1, to: 'taoyuan', toGx: 62, toGy: 3, label: '西岐城' },
+        { gx: 32, gy: 1, to: 'taoyuan', toGx: 62, toGy: 10, label: '西岐城' },
         { gx: 126, gy: 62, to: 'wild_shanxiao', toGx: 1, toGy: 52, label: '骷髅山白骨洞' },
         { gx: 64, gy: 94, to: 'wild_kunlun', toGx: 60, toGy: 1, label: '昆仑山道' },
         { gx: 1, gy: 62, to: 'fengmingshan', toGx: 40, toGy: 1, label: '凤鸣山' },
@@ -84,13 +87,16 @@ const THEMES = [
       waterLine([[100, 0], [94, 28], [104, 60], [98, 95]], 4);
 
       // 「之」字盘山主干：北口 → 枢纽 → 西口 / 东口，三个端点分别贴三条边界
-      line([[32, 1], [32, 22], [62, 22], [62, 46]], 7, 'ground_dirt');
-      line([[62, 46], [62, 64], [22, 64], [1, 62]], 7, 'ground_dirt');
-      line([[62, 46], [104, 46], [104, 62], [126, 62]], 7, 'ground_dirt');
-      // 南支路：从中枢南下，通往昆仑山道山口
+      // 2026-12-09 西岐画风：进京官道改石板（同西岐御街铺装），支路保持土路做层次
+      line([[32, 1], [32, 22], [62, 22], [62, 46]], 7, 'ground_stone');
+      line([[62, 46], [62, 64], [22, 64], [1, 62]], 7, 'ground_stone');
+      line([[62, 46], [104, 46], [104, 62], [126, 62]], 7, 'ground_stone');
+      // 南支路：从中枢南下，通往昆仑山道山口（山野土路，与官道区分）
       line([[62, 64], [64, 94]], 6, 'ground_dirt');
       // 环山小径：把北段与东段接成回路，不必原路折返
       line([[32, 14], [104, 14], [104, 46]], 4, 'ground_dirt');
+      // 北口进京石坪：出西岐城北上第一块官道石坪（同西岐北门内广场铺装）
+      rect(27, 1, 14, 7, (x, y) => markR(x, y, 'ground_stone'));
       // 山腰歇脚坪（不是中心广场）
       rect(56, 40, 14, 14, (x, y) => markR(x, y, 'ground_stone'));
 
@@ -105,8 +111,9 @@ const THEMES = [
       // 山神庙 + 山间木屋（远离主路，不挡行走）
       placeNear('hall', 78, 74, 6, 6);
       placeNear('house', 44, 32, 4, 4, { variant: 'lattice', facing: 'sw' });
-      placeNear('house', 84, 28, 4, 4, { variant: 'wood', facing: 'se' });
       placeNear('stall', 72, 36, 2, 2, { variant: 'silk' });
+      // 北口进京指路碑（「西岐城 · 四十里」），与石坪同列官道礼制
+      placeNear('stele', 37, 4, 1, 2);
       for (const [type, gx, gy] of [['well', 52, 52], ['incense', 46, 76], ['stele', 88, 80]]) {
         placeNear(type, gx, gy, 1, type === 'stele' ? 2 : 1);
       }
@@ -320,7 +327,7 @@ exits: [
         { gx: 30, gy: 64, group: ['yelang', 'kulou'] },
       ],
       exits: [
-        { gx: 50, gy: 1, to: 'taoyuan', toGx: 62, toGy: 126, label: '西岐城' },
+        { gx: 50, gy: 1, to: 'taoyuan', toGx: 62, toGy: 121, label: '西岐城' },
         { gx: 1, gy: 44, to: 'panxi', toGx: 1, toGy: 40, label: '磻溪' },
       ],
     },
@@ -392,7 +399,6 @@ exits: [
       for (const [gx, gy] of [[56, 8], [112, 46]]) placeNear('paifang', gx, gy, 3, 3);
       // 道观与碑阵：截教伏兵据点意象
       placeNear('hall', 88, 62, 6, 6);
-      placeNear('house', 28, 62, 4, 4, { variant: 'wood', facing: 'se' });
       for (const [type, gx, gy] of [['stele', 50, 22], ['stele', 70, 52], ['incense', 58, 44], ['well', 66, 64]]) {
         placeNear(type, gx, gy, 1, type === 'stele' ? 2 : 1);
       }
@@ -576,10 +582,10 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
     anchors: {
       spawns: [],
       exits: [
-        { gx: 62, gy: 3, to: 'wild_heifeng', toGx: 32, toGy: 1, label: '穿云岭古道' },
-        { gx: 126, gy: 64, to: 'xidacamp', toGx: 48, toGy: 70, label: '西岐大营' },
-        { gx: 62, gy: 126, to: 'wild_yunmeng', toGx: 50, toGy: 1, label: '云梦泽' },
-        { gx: 1, gy: 64, to: 'panxi', toGx: 86, toGy: 44, label: '磻溪' },
+        { gx: 62, gy: 10, to: 'wild_heifeng', toGx: 32, toGy: 1, label: '穿云岭古道' },
+        { gx: 117, gy: 64, to: 'xidacamp', toGx: 48, toGy: 70, label: '西岐大营' },
+        { gx: 62, gy: 121, to: 'wild_yunmeng', toGx: 50, toGy: 1, label: '云梦泽' },
+        { gx: 10, gy: 64, to: 'panxi', toGx: 86, toGy: 44, label: '磻溪' },
       ],
       npc: { gx: 60, gy: 34, name: '姜子牙' },
     },
@@ -1133,7 +1139,7 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
     anchors: {
       spawns: [],
       exits: [
-        { gx: 86, gy: 44, to: 'taoyuan', toGx: 1, toGy: 64, label: '西岐城' },
+        { gx: 86, gy: 44, to: 'taoyuan', toGx: 10, toGy: 64, label: '西岐城' },
         { gx: 44, gy: 1, to: 'fengmingshan', toGx: 40, toGy: 78, label: '凤鸣山' },
         { gx: 44, gy: 94, to: 'zhongnanshan', toGx: 44, toGy: 102, label: '终南山' },
         { gx: 1, gy: 40, to: 'wild_yunmeng', toGx: 1, toGy: 44, label: '云梦泽' },
@@ -1152,7 +1158,6 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       rect(34, 48, 14, 10, (x, y) => markR(x, y, 'ground_stone'));
       // 直钩钓台（临水石台）+ 茅屋柴扉 + 溪畔草堂
       prop('bridge', 36, 60, 3, 5);
-      placeNear('house', 62, 52, 4, 4, { variant: 'wood', facing: 'sw' });
       placeNear('house', 22, 40, 4, 4, { variant: 'lattice', facing: 'se' });
       placeNear('hall', 66, 34, 6, 6);
       // 溪畔石碑与栅栏
@@ -1260,7 +1265,7 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       spawns: [],
       exits: [
         { gx: 48, gy: 1, to: 'jiepaiguan', toGx: 44, toGy: 78, label: '界牌关' },
-        { gx: 48, gy: 70, to: 'taoyuan', toGx: 126, toGy: 64, label: '西岐城' },
+        { gx: 48, gy: 70, to: 'taoyuan', toGx: 117, toGy: 64, label: '西岐城' },
         { gx: 1, gy: 44, to: 'fengmingshan', toGx: 78, toGy: 40, label: '凤鸣山' },
       ],
       npc: { gx: 48, gy: 40, name: '南宫适' },
@@ -1594,7 +1599,6 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       for (let gx = 20; gx < 84; gx += 9) tryProp('fence', gx, 8, 2, 1);
       // 寨主大堂 + 分寨
       placeNear('hall', 52, 30, 6, 6);
-      placeNear('house', 60, 52, 4, 4, { variant: 'wood', facing: 'sw' });
       placeNear('paifang', 8, 40, 3, 3);
       for (const [type, gx, gy] of [['crate', 44, 40], ['crate', 48, 52], ['well', 40, 58]]) {
         placeNear(type, gx, gy, 1, 1);

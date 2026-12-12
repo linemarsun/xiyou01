@@ -41,7 +41,7 @@ const PROP_TINT: Record<string, number[]> = {
 };
 
 /** 地面变体+亮度抖动启用的城市：工笔砖阵裁切图的大城市启用，防整图单张贴图平铺的重复感 */
-const GROUND_VARIANT_MAPS = new Set(['taoyuan', 'zhaoge']);
+const GROUND_VARIANT_MAPS = new Set(['taoyuan', 'zhaoge', 'wild_heifeng']);
 
 /**
  * 精灵缩放档位统一由 CHAR_SCALE_TIER（见 ./scale）派生：
