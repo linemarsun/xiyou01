@@ -787,17 +787,17 @@ test('五图等距规格各自按格网推导；卷轴常量只留给旧素材�
   ok(world.WORLD_MAPS.difu.npc?.name === '妲己', '地府孟婆已注册');
 });
 
-test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三桥 / 四门与玩法点位', () => {
+test('西岐：160×160 扩城重做 / 金瓦宫城三进 / 东西两市 / 御河三桥 / 四门与玩法点位', () => {
   const m = world.WORLD_MAPS.taoyuan;
-  eq(m.w, 8192, '西岐宽 = (128+128)*32');
-  eq(m.h, 4096, '西岐高 = (128+128)*16');
+  eq(m.w, 10240, '西岐宽 = (160+160)*32');
+  eq(m.h, 5120, '西岐高 = (160+160)*16');
   eq(m.iso?.layout, 'iso/taoyuan.json', '布局路径');
   const file = path.join(ROOT, 'public/assets/art', m.iso.layout);
   ok(existsSync(file), '布局文件存在');
   const raw = JSON.parse(readFileSync(file, 'utf8'));
-  eq(raw.grid.cols, 128, '网格列'); eq(raw.grid.rows, 128, '网格行');
+  eq(raw.grid.cols, 160, '网格列'); eq(raw.grid.rows, 160, '网格行');
   eq(raw.grid.tileW, 64, '菱形宽'); eq(raw.grid.tileH, 32, '菱形 2:1');
-  eq(raw.grid.ox, 4096, '网格 x 居中'); eq(raw.grid.oy, 16, '网格 y 居中');
+  eq(raw.grid.ox, 5120, '网格 x 居中'); eq(raw.grid.oy, 16, '网格 y 居中');
   ok((raw.rules?.streetWidth ?? 0) >= 5, `主街宽 ${raw.rules?.streetWidth} 格（≥5）`);
   ok((raw.rules?.houseClearanceFromStreetCenter ?? 0) >= 4, '房屋离街心 ≥4 格');
   eq(raw.rules?.roofLift ?? 0, 0, '屋面兜底抬升默认 0');
@@ -813,10 +813,10 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
 
   // —— 外城墙（2026-12-05 改「城墙」制式：浅灰白大块石 + 深炭灰垛口，与 gate_keep 同料同高）——
   const outerSegs = count('city_wall_u6') + count('city_wall_v6') + count('city_wall_u2') + count('city_wall_v2');
-  ok(outerSegs >= 60, `外城墙段 ${outerSegs} 件`);
+  ok(outerSegs >= 90, `外城墙段 ${outerSegs} 件（160 城周长）`);
   ok(count('city_wall_u6') > 0 && count('city_wall_v6') > 0, 'u/v 两向都用到城墙模块');
-  // 城墙向门台里塞 2 格（58→70），每侧两段都正好 54 格 = 9×6，不再需要 u2/v2 收口
-  eq(count('city_wall_u2') + count('city_wall_v2'), 0, '外城每边 2×9×u6 整除，无 u2/v2 收口');
+  // 160 版墙线 4..153（150=25×6），门洞 12 格使两侧段长 70/68 格，余数 4/2 格由 u2/v2 收口
+  ok(count('city_wall_u2') + count('city_wall_v2') >= 4, '余数段用 u2/v2 收口（门洞 12 格两侧段长非 6 倍数）');
   eq(count('city_wall_corner'), 0, '四角不用 corner 构件（两面直墙自然叠压交接）');
   ok(iso.ISO_TYPES.city_wall_u6.height > iso.ISO_TYPES.palace_wall_u6.height, '外城墙高于宫墙（256 vs 150）');
   ok(iso.ISO_TYPES.gate_keep.height > iso.ISO_TYPES.city_wall_u6.height, '城台门楼仍高于外城墙');
@@ -832,34 +832,34 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
       .sort((a, b) => a[0] - b[0]);
     let cur = 4; const holes = [];
     for (const [a, b] of spans) { if (a > cur) holes.push(`${cur}..${a}`); cur = Math.max(cur, b); }
-    if (cur < 124) holes.push(`${cur}..124`);
+    if (cur < 154) holes.push(`${cur}..154`);
     return holes;
   };
-  for (const [isU, pos, name] of [[true, 4, '北'], [true, 122, '南'], [false, 4, '西'], [false, 122, '东']]) {
+  for (const [isU, pos, name] of [[true, 4, '北'], [true, 154, '南'], [false, 4, '西'], [false, 154, '东']]) {
     const holes = wallCover(isU, pos);
     eq(holes.length, 0, `${name}城墙连续无缺口${holes.length ? `（缺 ${holes.join(',')}）` : ''}`);
   }
   // —— 宫城仍是朱红宫墙 + 黄琉璃压顶（与外城石墙形成内外两制）——
   const palaceSegs = count('palace_wall_u6') + count('palace_wall_u2') + count('palace_wall_v6') + count('palace_wall_v2');
-  ok(palaceSegs >= 24, `朱红宫墙段 ${palaceSegs} 件`);
+  ok(palaceSegs >= 40, `朱红宫墙段 ${palaceSegs} 件（宫城扩容）`);
   eq(count('gate_keep'), 4, '四向城门各一座城台门楼');
   const gateSet = new Set(pick('gate_keep').map((g) => `${g.gx},${g.gy},${iso.isoSize(g).w}x${iso.isoSize(g).h}`));
-  ok(gateSet.has('58,4,12x6'), '北门城台 (58,4,12×6) 与 (62,10) 出口路牌同轴');
-  ok(gateSet.has('58,122,12x6') && gateSet.has('4,58,6x12') && gateSet.has('118,58,6x12'), '南/西/东门城台对准主街');
+  ok(gateSet.has('74,4,12x6'), '北门城台 (74,4,12×6) 与 (79,10) 出口路牌同轴');
+  ok(gateSet.has('74,150,12x6') && gateSet.has('4,74,6x12') && gateSet.has('150,74,6x12'), '南/西/东门城台对准主街');
   eq(count('palace_corner'), 4, '宫城四角楼 4 座');
   eq(count('gate_arch'), 0, '窄券洞城门不再作为城门（贴图留给牌坊）');
   eq(count('city_gate_wide') + count('city_gate_wide_v') + count('city_gate_tower'), 0, '旧宽城门楼已移除');
 
-  // —— 金瓦宫城（北面正中，唐长安「宫城居北中央」格局）——
+  // —— 金瓦宫城（北面正中，三进院落：前朝+后寝，唐长安「宫城居北中央」格局）——
   eq(count('palace_hall'), 1, '宫城主殿 1 座（10×10 金顶三重檐）');
-  eq(count('palace_hall_s'), 2, '东西配殿各 1 座');
+  eq(count('palace_hall_s'), 4, '前朝两翼配殿 2 + 后寝寝殿 2（三进院落）');
   eq(count('palace_gate'), 1, '南面宫门 1 座');
   eq(count('pagoda'), 1, '镇国塔 1 座（宗庙坊）');
   ok(iso.ISO_TYPES.pagoda.height > iso.ISO_TYPES.palace_hall.height, '白塔为全城制高点');
   ok(count('ground_marble') >= 1, '宫城内院汉白玉地面');
   const hall = pick('palace_hall')[0];
-  ok(hall.gx >= 36 && hall.gy >= 14 && hall.gx + 10 <= 86 && hall.gy + 10 <= 52, `主殿在宫城内院且压中轴（${hall.gx},${hall.gy}）`);
-  ok(hall.gx <= 62 && hall.gx + 10 >= 63, '主殿横跨中轴御街延长线（宫城居北正中）');
+  ok(hall.gx >= 42 && hall.gy >= 14 && hall.gx + 10 <= 118 && hall.gy + 10 <= 64, `主殿在宫城内院（${hall.gx},${hall.gy}）`);
+  ok(hall.gx <= 79 && hall.gx + 10 >= 80, '主殿横跨中轴御街延长线（宫城居北正中）');
 
   // —— 石狮广场（居中偏北，参考图顶部中央）——
   eq(count('monument'), 1, '石狮台基地标 1 座');
@@ -875,7 +875,7 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   const houses = pick('house');
   ok(houses.length >= 10 && houses.length <= 40, `民居+市楼 ${houses.length} 座`);
   ok(houses.every((b) => b.facing === 'se'), '民居一律朝右下 se');
-  ok(houses.every((b) => b.gx >= 7 && b.gy >= 7 && b.gx + 9 <= 121 && b.gy + 9 <= 121), '房屋不贴边/不入墙');
+  ok(houses.every((b) => b.gx >= 7 && b.gy >= 7 && b.gx + 9 <= 153 && b.gy + 9 <= 153), '房屋不贴边/不入墙');
   const forms = new Set(houses.map((b) => (b.variant ?? '').split('_')[0] || 'base'));
   ok(forms.size >= 3, `民居形制 ${forms.size} 种（合院/二层楼/大宅）`);
   eq(count('house_large'), 0, '大宅缺成套屋身，不生成');
@@ -887,7 +887,7 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   ok(count('bridge') >= 3, `白玉桥 ${count('bridge')} 座`);
   ok(count('ground_water') >= 4, `水系 ${count('ground_water')} 段`);
   ok(count('well') >= 1 && count('stele') >= 1 && count('crate') >= 1, '水井/石碑/货箱');
-  ok(count('tree') >= 80 && count('tree') <= 220, `树木 ${count('tree')} 棵（疏密适中）`);
+  ok(count('tree') >= 80 && count('tree') <= 300, `树木 ${count('tree')} 棵（疏密适中）`);
   ok(count('ground_stone') >= 20, '石板路网');
 
   // 道路净空：民居 / 树都不压石板街
@@ -908,10 +908,13 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   // 行道树不压主街：广场/内院里用 prop 强制种植的树是刻意绿化（参考图广场列植），
   // 不算占路；这里只检查四条主街走廊。
   const streetCells = new Set();
-  for (let y = 1; y <= 127; y++) for (let x = 59; x <= 64; x++) streetCells.add(`${x},${y}`);   // 南北御街
-  for (let x = 1; x <= 127; x++) for (let y = 61; y <= 66; y++) streetCells.add(`${x},${y}`);   // 东西御道
-  for (let x = 8; x <= 120; x++) for (let y = 70; y <= 73; y++) streetCells.add(`${x},${y}`);   // 市集横巷
-  for (let y = 56; y <= 61; y++) for (let x = 29; x <= 32; x++) streetCells.add(`${x},${y}`);   // 宫前御路
+  for (let y = 1; y <= 158; y++) for (let x = 76; x <= 81; x++) streetCells.add(`${x},${y}`);   // 南北御街
+  for (let x = 1; x <= 158; x++) for (let y = 76; y <= 81; y++) streetCells.add(`${x},${y}`);   // 东西御道
+  for (let x = 8; x <= 152; x++) for (let y = 68; y <= 73; y++) streetCells.add(`${x},${y}`);   // 宫前横街
+  for (let x = 8; x <= 152; x++) for (let y = 97; y <= 102; y++) streetCells.add(`${x},${y}`);  // 市坊北街
+  for (let y = 100; y <= 132; y++) for (let x = 24; x <= 27; x++) streetCells.add(`${x},${y}`); // 西市中巷
+  for (let y = 100; y <= 132; y++) for (let x = 132; x <= 135; x++) streetCells.add(`${x},${y}`); // 东市中巷
+  for (let y = 40; y <= 76; y++) for (let x = 134; x <= 137; x++) streetCells.add(`${x},${y}`); // 官署轴线
   let treeOnStreet = 0;
   for (const it of pick('tree')) if (streetCells.has(`${it.gx},${it.gy}`)) treeOnStreet++;
   eq(treeOnStreet, 0, '行道树不压主街（广场/内院种植除外）');
@@ -922,14 +925,14 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
     const p = iso.cellToWorld(layout.grid, gx, gy);
     return iso.isoWalkable(col, layout.grid, p.x, p.y);
   };
-  ok(walk(62, 10), '北门出口路牌 (62,10)（城门口内侧）可走');
-  ok(walk(62, 3), '北门外散步点 (62,3) 仍可走（不再承担切图触发）');
-  ok(walk(62, 5) && walk(62, 6) && walk(62, 7), '北门城台券洞贯通');
-  ok(walk(65, 6) && walk(63, 6) && walk(61, 6) && walk(66, 6), '北门券洞 6 列宽全通');
-  ok(!walk(60, 6) && !walk(67, 6), '北门城台边缘两列阻挡');
-  ok(walk(62, 123) && walk(62, 124), '南门券洞贯通');
-  ok(walk(6, 62) && walk(6, 63) && walk(6, 65), '西门券洞贯通');
-  ok(walk(121, 62) && walk(121, 63), '东门券洞贯通');
+  ok(walk(79, 10), '北门出口路牌 (79,10)（城门口内侧）可走');
+  ok(walk(79, 3), '北门外散步点 (79,3) 仍可走（不再承担切图触发）');
+  ok(walk(79, 5) && walk(79, 6) && walk(79, 7), '北门城台券洞贯通');
+  ok(walk(82, 6) && walk(80, 6) && walk(77, 6) && walk(81, 6), '北门券洞 6 列宽全通');
+  ok(!walk(75, 6) && !walk(84, 6), '北门城台边缘两列阻挡');
+  ok(walk(79, 151) && walk(79, 152), '南门券洞贯通');
+  ok(walk(6, 78) && walk(6, 79) && walk(6, 81), '西门券洞贯通');
+  ok(walk(152, 78) && walk(152, 81), '东门券洞贯通');
   ok(!walk(5, 5), '城墙角台阻挡');
   const water = layout.items.find((i) => i.type === 'ground_water');
   ok(!walk(water.gx, water.gy), `水面 (${water.gx},${water.gy}) 不可走`);
@@ -940,15 +943,15 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   const arch = iso.archCell(gate);
   ok(walk(arch.gx, arch.gy), '牌坊拱洞格可走');
   ok(!walk(gate.gx, gate.gy), '牌坊门柱格阻挡');
-  ok(!walk(-2, 20) && !walk(130, 20) && !walk(0, 130), '网格外不可走');
+  ok(!walk(-2, 20) && !walk(165, 20) && !walk(0, 165), '网格外不可走');
   ok(iso.isoWalkable(col, layout.grid, m.npc.x, m.npc.y), '姜子牙站位可走');
   ok(iso.isoWalkable(col, layout.grid, m.tavern.x, m.tavern.y), '酒肆掌柜站位可走');
   for (const e of m.exits) ok(iso.isoWalkable(col, layout.grid, e.x, e.y), `路牌 ${e.label} 可走`);
-  ok(iso.findIsoPath(col, layout.grid, { gx: 60, gy: 34 }, { gx: 62, gy: 10 }) !== null, 'A* 姜子牙 → 北门路牌');
-  ok(iso.findIsoPath(col, layout.grid, { gx: 62, gy: 3 }, { gx: 62, gy: 90 }) !== null, 'A* 北门外 → 穿券洞 → 御河主桥');
-  ok(iso.findIsoPath(col, layout.grid, { gx: 34, gy: 72 }, { gx: 117, gy: 64 }) !== null, 'A* 酒肆掌柜 → 东门路牌');
+  ok(iso.findIsoPath(col, layout.grid, { gx: 79, gy: 70 }, { gx: 79, gy: 10 }) !== null, 'A* 姜子牙 → 北门路牌');
+  ok(iso.findIsoPath(col, layout.grid, { gx: 79, gy: 3 }, { gx: 79, gy: 128 }) !== null, 'A* 北门外 → 穿券洞 → 御河主桥');
+  ok(iso.findIsoPath(col, layout.grid, { gx: 36, gy: 118 }, { gx: 149, gy: 79 }) !== null, 'A* 酒肆掌柜 → 东门路牌');
   // 兜底出生点（出生地已迁至朝歌）：旧西岐老出生点 tile(16,32) 已入宫城，改用姜子牙旁广场
-  const fallback = iso.cellToWorld(layout.grid, 60, 34);
+  const fallback = iso.cellToWorld(layout.grid, 79, 70);
   ok(world.isWalkable(m, fallback.x, fallback.y), '兜底出生点在 bounds 内');
   ok(iso.isoWalkable(col, layout.grid, fallback.x, fallback.y), '兜底出生点在布局可走格');
 
@@ -1112,16 +1115,16 @@ const countType = (id, type) => isoScene(id).layout.items.filter((i) => i.type =
 const isBorder = (id, gx, gy) => {
   const g = world.isoGridOf(id);
   if (id === 'taoyuan') {
-    // 北/南门城台 12×6（gx58..69，路牌 gy10 / gy121）+ 东/西门城台 6×12（gy58..69，路牌 gx117 / gx10）
-    if (gx >= 59 && gx <= 68 && (gy <= 11 || gy >= 120)) return true;
-    if (gy >= 57 && gy <= 70 && (gx <= 11 || gx >= 116)) return true;
+    // 北/南门城台 12×6（gx74..85，路牌 gy10 / gy149）+ 东/西门城台 6×12（gy74..85，路牌 gx149 / gx10）
+    if (gx >= 75 && gx <= 84 && (gy <= 11 || gy >= 148)) return true;
+    if (gy >= 75 && gy <= 84 && (gx <= 11 || gx >= 148)) return true;
   }
   return gx <= 1 || gy <= 1 || gx >= g.cols - 2 || gy >= g.rows - 2;
 };
 
 test('一景一制：五图各有独立格网，尺寸/形状参考云京但互不相同', () => {
   const city = world.ISO_GRIDS.taoyuan;
-  eq(city.cols, 128, '云京列（基准）'); eq(city.rows, 128, '云京行（基准）');
+  eq(city.cols, 160, '云京列（基准，2026-12-12 扩城）'); eq(city.rows, 160, '云京行（基准，2026-12-12 扩城）');
   eq(world.ISO_GRID, city, '旧 ISO_GRID 别名仍指向云京');
   const shapes = new Set();
   for (const [id, m] of Object.entries(world.WORLD_MAPS)) {
@@ -1131,18 +1134,17 @@ test('一景一制：五图各有独立格网，尺寸/形状参考云京但互�
     eq(g.tileW, 64, `${m.name} 菱形宽`); eq(g.tileH, 32, `${m.name} 菱形高 2:1`);
     eq(g.ox, g.rows * 32, `${m.name} ox 使左顶点贴 x=0`);
     eq(g.oy, 16, `${m.name} oy 使上顶点贴 y=0`);
-    // 规模参考云京 8192×4096，但不必一致
-    ok(m.w >= 8192 * 0.6 && m.w <= 8192, `${m.name} 宽 ${m.w} 与云京同量级`);
-    ok(m.h >= 4096 * 0.6 && m.h <= 4096, `${m.name} 高 ${m.h} 与云京同量级`);
+    // 规模参考西岐扩城 10240×5120（2026-12-12），其余图不小于其 6 成、不超过它
+    ok(m.w >= 10240 * 0.5 && m.w <= 10240, `${m.name} 宽 ${m.w} 与西岐同量级`);
+    ok(m.h >= 5120 * 0.5 && m.h <= 5120, `${m.name} 高 ${m.h} 与西岐同量级`);
     shapes.add(`${g.cols}x${g.rows}`);
     // 画风契约（2026-12-09）：house 的 wood 变体贴图缺失，回退到粗黑描边卡通版
     // house_4x4_*.png，与全局精致写实风冲突 —— 任何地图都不允许再出现
     ok(!(isoScene(id).layout.items.some((i) => i.type === 'house' && i.variant === 'wood')),
       `${m.name} 无 wood 变体民居（卡通风贴图缺失，禁止回退）`);
   }
-  // 2026-12-01 朝歌扩图 96×96 → 128×128，与西岐云京同级同规格（两座帝京 8192×4096），
-  // 其余 28 图形状仍互不相同 → 唯一形状数 29
-  eq(shapes.size, 29, `格网形状唯一数（朝歌/西岐同为 128x128 帝京规格，其余互不相同；${[...shapes].join(' / ')}）`);
+  // 2026-12-12 西岐扩城 128×128 → 160×160，朝歌仍 128×128 → 全部 30 图形状互不相同
+  eq(shapes.size, 30, `格网形状唯一数（西岐 160x160 扩城后各图互异；${[...shapes].join(' / ')}）`);
   for (const id of ISO_REGIONS) {
     const { raw, layout } = isoScene(id);
     ok(Array.isArray(raw.anchors?.spawns) && Array.isArray(raw.anchors?.exits), `${id} 布局带玩法锚点`);
