@@ -212,8 +212,8 @@ const BASE_MAPS: Record<string, BaseLayout> = {
       isoExit('taoyuan', 62, 121, 'wild_yunmeng', 50, 1, '云梦泽'),
       isoExit('taoyuan', 10, 64, 'panxi', 86, 44, '磻溪'),
     ],
-    npc: isoNpc('taoyuan', 60, 34, '姜子牙'),
-    tavern: isoNpc('taoyuan', 34, 72, '西岐酒肆掌柜'),
+    npc: isoNpc('taoyuan', 60, 56, '姜子牙'),
+    tavern: isoNpc('taoyuan', 44, 86, '西岐酒肆掌柜'),
   },
   /** 穿云岭古道 128×96：盘山之字栈道，三口分别在北 / 西 / 东边界 */
   wild_heifeng: {

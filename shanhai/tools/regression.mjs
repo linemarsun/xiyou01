@@ -850,15 +850,16 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   eq(count('gate_arch'), 0, '窄券洞城门不再作为城门（贴图留给牌坊）');
   eq(count('city_gate_wide') + count('city_gate_wide_v') + count('city_gate_tower'), 0, '旧宽城门楼已移除');
 
-  // —— 金瓦宫城（西北角，屏幕左上）——
+  // —— 金瓦宫城（北面正中，唐长安「宫城居北中央」格局）——
   eq(count('palace_hall'), 1, '宫城主殿 1 座（10×10 金顶三重檐）');
   eq(count('palace_hall_s'), 2, '东西配殿各 1 座');
   eq(count('palace_gate'), 1, '南面宫门 1 座');
-  eq(count('pagoda'), 1, '白塔 1 座');
+  eq(count('pagoda'), 1, '镇国塔 1 座（宗庙坊）');
   ok(iso.ISO_TYPES.pagoda.height > iso.ISO_TYPES.palace_hall.height, '白塔为全城制高点');
   ok(count('ground_marble') >= 1, '宫城内院汉白玉地面');
   const hall = pick('palace_hall')[0];
-  ok(hall.gx >= 12 && hall.gy >= 18 && hall.gx + 10 <= 52 && hall.gy + 10 <= 54, `主殿在宫城内院（${hall.gx},${hall.gy}）`);
+  ok(hall.gx >= 36 && hall.gy >= 14 && hall.gx + 10 <= 86 && hall.gy + 10 <= 52, `主殿在宫城内院且压中轴（${hall.gx},${hall.gy}）`);
+  ok(hall.gx <= 62 && hall.gx + 10 >= 63, '主殿横跨中轴御街延长线（宫城居北正中）');
 
   // —— 石狮广场（居中偏北，参考图顶部中央）——
   eq(count('monument'), 1, '石狮台基地标 1 座');
@@ -866,13 +867,13 @@ test('西岐：128×128 周都重做 / 金瓦宫城 / 石狮广场 / 御河三�
   ok(existsSync(path.join(ROOT, 'public/assets/art/iso/city/monument.png')), 'city/monument.png 在盘');
   ok(count('paifang') >= 3, `坊门/牌楼 ${count('paifang')} 座`);
 
-  // —— 官署楼阁（东北角）——
-  eq(count('hall'), 1, '青瓦大殿 1 座');
+  // —— 官署楼阁（东北角）+ 宗庙祠殿（宫城西）——
+  eq(count('hall'), 2, '青瓦大殿 2 座（官署大殿 + 宗庙祠殿）');
   eq(count('bell_tower'), 1, '青瓦鼓楼 1 座');
 
   // —— 民居：三形制混排、一律 se、不压窄街 ——
   const houses = pick('house');
-  ok(houses.length >= 18 && houses.length <= 40, `民居 ${houses.length} 座`);
+  ok(houses.length >= 10 && houses.length <= 40, `民居+市楼 ${houses.length} 座`);
   ok(houses.every((b) => b.facing === 'se'), '民居一律朝右下 se');
   ok(houses.every((b) => b.gx >= 7 && b.gy >= 7 && b.gx + 9 <= 121 && b.gy + 9 <= 121), '房屋不贴边/不入墙');
   const forms = new Set(houses.map((b) => (b.variant ?? '').split('_')[0] || 'base'));
