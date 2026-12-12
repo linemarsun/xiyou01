@@ -34,6 +34,7 @@ import {
   petUnitSpec,
   questReady,
   registerBattleInventory,
+  isMapActive,
   saveGame,
   sellEquipment,
   settleBattle,
@@ -164,6 +165,14 @@ export class WorldScreen {
     this.root = root;
     this.gs = gs;
     this.hooks = hooks;
+    // 存档兑底：地图不存在或打样期隐藏（如旧档停在未开放图）→ 回主城西岐落在姜子牙身旁
+    if (!isMapActive(gs.mapId)) {
+      const npc = WORLD_MAPS.taoyuan.npc;
+      gs.mapId = 'taoyuan';
+      gs.px = npc ? npc.x : 4096;
+      gs.py = npc ? npc.y + 64 : 2100;
+      saveGame(gs);
+    }
     this.map = WORLD_MAPS[gs.mapId] ?? WORLD_MAPS.taoyuan;
   }
 
@@ -1098,13 +1107,23 @@ export class WorldScreen {
           groupKey,
         );
         if (defeated) {
-          // 战败重生：dead 播完后淡出，魂魄传送到地府孟婆身旁（等距地图用格坐标换算的落点）
-          const mengpo = WORLD_MAPS.difu.npc;
-          this.gs.mapId = 'difu';
-          this.gs.px = mengpo ? mengpo.x - 64 : 4096;
-          this.gs.py = mengpo ? mengpo.y + 32 : 2064;
-          saveGame(this.gs);
-          summary.lines.push('你力竭倒下——魂魄被引至地府忘川，孟婆就在身旁。');
+          // 战败重生：地府开放时魂魄传送孟婆身旁（原还阳链路）；
+          // 打样期地府隐藏 → 回主城西岐落在姜子牙身旁，文案同步
+          if (isMapActive('difu')) {
+            const mengpo = WORLD_MAPS.difu.npc;
+            this.gs.mapId = 'difu';
+            this.gs.px = mengpo ? mengpo.x - 64 : 4096;
+            this.gs.py = mengpo ? mengpo.y + 32 : 2064;
+            saveGame(this.gs);
+            summary.lines.push('你力竭倒下——魂魄被引至地府忘川，孟婆就在身旁。');
+          } else {
+            const jzy = WORLD_MAPS.taoyuan.npc;
+            this.gs.mapId = 'taoyuan';
+            this.gs.px = jzy ? jzy.x : 4096;
+            this.gs.py = jzy ? jzy.y + 64 : 2100;
+            saveGame(this.gs);
+            summary.lines.push('你力竭倒下——被同门救回西岐城，姜子牙就在身旁。');
+          }
         }
         return { lines: summary.lines };
       },
@@ -1136,7 +1155,7 @@ export class WorldScreen {
   private teleportViaNpc(mapId: string): void {
     const target = WORLD_MAPS[mapId];
     const t = this.map.teleporter;
-    if (!target || !t || mapId === this.map.id) return;
+    if (!target || target.hidden || !t || mapId === this.map.id) return;
     const pos = this.renderer?.getPlayerPos();
     if (pos && Math.hypot(pos.x - t.x, pos.y - t.y) < 90) {
       void this.teleportTo(mapId);
@@ -1170,7 +1189,7 @@ export class WorldScreen {
     );
     const grid = h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:10px 0' });
     for (const m of Object.values(WORLD_MAPS)) {
-      if (m.id === this.map.id) continue;
+      if (m.id === this.map.id || m.hidden) continue;
       grid.append(h('button', {
         class: 'btn small',
         onclick: () => void this.teleportTo(m.id),
@@ -1188,7 +1207,7 @@ export class WorldScreen {
   /** 直达传送：与 travel 同一套淡入淡出重建流程，落点为该图土行孙身旁（等距图会吸附到可走格） */
   private async teleportTo(mapId: string): Promise<void> {
     const target = WORLD_MAPS[mapId];
-    if (!target || mapId === this.map.id) return;
+    if (!target || target.hidden || mapId === this.map.id) return;
     this.clearAutoStep();
     this.closeDialogue();
     this.teardownWorldUi();

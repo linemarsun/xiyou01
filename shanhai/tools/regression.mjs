@@ -716,13 +716,13 @@ test('routeExit：BFS 返回通往目标地图的第一跳', () => {
   eq(direct?.to, 'wild_heifeng', '直达');
   const multi = autoplay.routeExit('wild_luanzang', 'wild_shanxiao');
   eq(multi?.to, 'wild_shanxiao', '黄泉鬼渡西通骷髅山');
-  eq(autoplay.AUTO_ROUTE.length, 4, '巡游路线四张图');
+  eq(autoplay.AUTO_ROUTE.length, 6, '巡游路线六图（打样期主线白名单）');
 });
 
 test('挂机决策：接任务 → 出城 → 打最近的怪', () => {
   const gs = fresh();
   let a = autoplay.nextAutoAction(gs);
-  eq(a.kind, 'quest', '未接任务先找长老（出生城朝歌即司礼所在）');
+  eq(a.kind, 'quest', '未接任务先找长老（出生城西岐即司礼所在）');
   world.acceptQuest(gs);
   gs.mapId = 'taoyuan';
   a = autoplay.nextAutoAction(gs);
@@ -1047,16 +1047,16 @@ test('跨图 BFS 在大地图上仍可达；旧存档坐标仍合法', () => {
   ok(g.px >= b.minX && g.px <= b.maxX && g.py >= b.minY && g.py <= b.maxY, '新档出生点落在可行走区内');
 });
 
-test('出生地迁至朝歌：新档出生在比干身旁的可走御街', () => {
+test('出生地在西岐：新档出生在姜子牙身旁的可走城内（打样期六图白名单）', () => {
   const gs = world.newGame({ classId: 'xiake', petId: 'linghu', playerName: '回归测试' });
-  eq(gs.mapId, 'zhaoge', '出生地图为朝歌帝都');
-  const m = world.WORLD_MAPS.zhaoge;
-  const f = path.join(ROOT, 'public/assets/art', 'iso/zhaoge.json');
+  eq(gs.mapId, 'taoyuan', '出生地图为西岐城');
+  const m = world.WORLD_MAPS.taoyuan;
+  const f = path.join(ROOT, 'public/assets/art', 'iso/taoyuan.json');
   const layout = iso.expandLayout(JSON.parse(readFileSync(f, 'utf8')));
   const col = iso.buildCollision(layout);
   ok(world.isWalkable(m, gs.px, gs.py), '出生点在 bounds 内');
-  ok(iso.isoWalkable(col, layout.grid, gs.px, gs.py), '出生点在朝歌布局可走格');
-  ok(Math.hypot(m.npc.x - gs.px, m.npc.y - gs.py) <= 140.5, '出生点在长老（比干）身旁 140px 内');
+  ok(iso.isoWalkable(col, layout.grid, gs.px, gs.py), '出生点在西岐布局可走格');
+  ok(Math.hypot(m.npc.x - gs.px, m.npc.y - gs.py) <= 140.5, '出生点在长老（姜子牙）身旁 140px 内');
 });
 
 test('城池安全区：朝歌与西岐城不刷妖物', () => {
@@ -1153,6 +1153,7 @@ test('一景一制：五图各有独立格网，尺寸/形状参考云京但互�
 test('地图切换的出口与入口全部贴在格网边界，且落点落在对方边界路牌上', () => {
   let n = 0;
   for (const [id, m] of Object.entries(world.WORLD_MAPS)) {
+    if (m.hidden) continue; // 打样期：隐藏图不进舆图，出口对称只在活跃六图子图内验证
     for (const e of m.exits) {
       const target = world.WORLD_MAPS[e.to];
       ok(target, `${m.name} 路牌 ${e.label} 的目标图存在`);
@@ -1165,12 +1166,12 @@ test('地图切换的出口与入口全部贴在格网边界，且落点落在�
       n++;
     }
   }
-  ok(n >= 9, `出入口总数 ${n}（含新开的忘川 ⇄ 幽都水路）`);
+  ok(n >= 9, `活跃六图出入口总数 ${n}（含打样期新开白骨洞 ⇄ 临潼关东口）`);
   for (const id of Object.keys(world.WORLD_MAPS)) {
     if (id === 'taoyuan') continue;
     ok(autoplay.routeExit(id, 'taoyuan'), `${id} 能沿边界路牌回到云京`);
   }
-  ok(autoplay.routeExit('taoyuan', 'difu'), '云京可经山道 → 忘川 → 幽都');
+  eq(autoplay.routeExit('taoyuan', 'difu'), undefined, '打样期幽都不可达（隐藏图不进 BFS）；开放地府后恢复原路径');
 });
 
 test('布局锚点与 world.ts 玩法坐标逐条一致（怪组 / 边界路牌 / 跨图落点 / NPC）', () => {
@@ -1185,8 +1186,10 @@ test('布局锚点与 world.ts 玩法坐标逐条一致（怪组 / 边界路牌 
       eq(m.spawns[i].group.join(','), s.group.join(','), `${m.name} 怪组 ${i} 阵容`);
       ok(walk(s.gx, s.gy), `${m.name} 怪组 ${i} 所在格可走`);
     });
-    eq(m.exits.length, a.exits.length, `${m.name} 路牌数`);
-    a.exits.forEach((e, i) => {
+    // 打样期：活跃图只对照指向活跃图的出口（隐藏方向在 expandMap 已剔除）；隐藏图对照全量数据
+    const wantExits = m.hidden ? a.exits : a.exits.filter((e) => world.isMapActive(e.to));
+    eq(m.exits.length, wantExits.length, `${m.name} 路牌数（打样期活跃方向）`);
+    wantExits.forEach((e, i) => {
       // 源格用本图格网，落点用目标图格网（两张图尺寸不同，绝不能共用一套换算）
       const p = isoAt(id, e.gx, e.gy);
       const q = isoAt(e.to, e.toGx, e.toGy);
@@ -1409,11 +1412,11 @@ test('新世界观命名与 NPC 对话到位', () => {
   ok(world.WORLD_MAPS.zhaoge.exits.some((e) => e.to === 'nvwagong'), '朝歌城新增女娲宫口');
   ok(world.WORLD_MAPS.chuanyunguan.exits.some((e) => e.to === 'sishuiguan'), '穿云关东通汜水关');
   ok(world.WORLD_MAPS.sishuiguan.exits.some((e) => e.to === 'mianchi'), '汜水关东通渑池县');
-  ok(world.WORLD_MAPS.taoyuan.exits.some((e) => e.to === 'xidacamp'), '西岐城东通西岐大营');
+  ok(!world.WORLD_MAPS.taoyuan.exits.some((e) => e.to === 'xidacamp'), '打样期西岐大营方向隐藏（活跃出口剔除）');
   ok(world.WORLD_MAPS.xidacamp.exits.some((e) => e.to === 'taoyuan'), '西岐大营南通西岐城');
   ok(world.WORLD_MAPS.beihai.exits.some((e) => e.to === 'jizhou'), '北海南通冀州');
   ok(world.WORLD_MAPS.panxi.exits.some((e) => e.to === 'zhongnanshan'), '磻溪南通终南山');
-  ok(world.WORLD_MAPS.taoyuan.exits.some((e) => e.to === 'panxi'), '西岐城西通磻溪');
+  ok(!world.WORLD_MAPS.taoyuan.exits.some((e) => e.to === 'panxi'), '打样期磻溪方向隐藏（活跃出口剔除）');
   eq(world.WORLD_MAPS.zhaoge.npc?.name, '比干', '朝歌城 NPC');
   ok(world.WORLD_MAPS.jinaodao.spawns.some((s) => s.group.includes('jiaotu')), '金鳌岛刷新妖修');
   eq(world.WORLD_MAPS.zhaoge.spawns.length, 0, '朝歌城为安全城，不刷妖物');
@@ -1486,7 +1489,7 @@ test('青崖山道主题构件齐全，怪组与出口按格网锚定', () => {
   ok(n('stele') >= 5 && n('lantern_post') >= 5, '石碑与灯柱点景');
   const heifeng = world.WORLD_MAPS.wild_heifeng;
   ok(heifeng.spawns.length >= 8, `怪组 ${heifeng.spawns.length} 组沿栈道铺开`);
-  eq(heifeng.exits.length, 4, '四个边界出口（北帝都 / 东梅山 / 南昆仑 / 西凤鸣山）');
+  eq(heifeng.exits.length, 3, '三个活跃出口（北西岐 / 东白骨洞 / 南昆仑）；凤鸣山方向打样期隐藏');
   for (const src of ['wild_shanxiao', 'wild_kunlun']) {
     const back = world.WORLD_MAPS[src].exits.find((e) => e.to === 'wild_heifeng');
     ok(back && back.toX >= heifeng.bounds.minX && back.toX <= heifeng.bounds.maxX,

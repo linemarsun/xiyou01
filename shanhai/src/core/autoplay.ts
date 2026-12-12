@@ -5,13 +5,13 @@
  * 优先级：丹药耗尽 → 任务接取/交付 → 当前图最近的未清怪组 → 跨图巡游 → 停止。
  */
 import {
-  QUESTS, WORLD_MAPS, questReady,
+  QUESTS, WORLD_MAPS, isMapActive, questReady,
   type GameState, type MapExit,
 } from './world';
 import { clampToBounds, nearestTarget, type Point } from './path';
 
-/** 挂机巡游的地图顺序（用于当前图清空后挑选下一个有怪的地图） */
-export const AUTO_ROUTE: readonly string[] = ['taoyuan', 'wild_heifeng', 'wild_luanzang', 'wild_shanxiao'];
+/** 挂机巡游的地图顺序（用于当前图清空后挑选下一个有怪的地图）——打样期为主线六图 */
+export const AUTO_ROUTE: readonly string[] = ['taoyuan', 'wild_heifeng', 'wild_shanxiao', 'lintongguan', 'wild_kunlun', 'yuxugong'];
 
 export type AutoAction =
   | { kind: 'fight'; spawnIndex: number; target: Point }
@@ -42,6 +42,8 @@ export function routeExit(fromId: string, goalId: string): MapExit | undefined {
 }
 
 export function nextAutoAction(gs: GameState, playerPos?: Point): AutoAction {
+  // 打样期：存档落在未开放图时不在挂机里自行切图，交由读档兑底（WorldScreen 构造已处理）
+  if (!isMapActive(gs.mapId)) return { kind: 'stop', reason: '存档位于未开放地图' };
   const map = WORLD_MAPS[gs.mapId] ?? WORLD_MAPS.taoyuan;
   const player = clampToBounds(playerPos ?? { x: gs.px, y: gs.py }, map.bounds);
 

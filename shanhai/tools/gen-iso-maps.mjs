@@ -213,6 +213,9 @@ const THEMES = [
         { gx: 1, gy: 52, to: 'wild_heifeng', toGx: 126, toGy: 62, label: '穿云岭古道' },
         { gx: 102, gy: 52, to: 'meishan', toGx: 1, toGy: 44, label: '梅山' },
         { gx: 52, gy: 102, to: 'wild_luanzang', toGx: 1, toGy: 64, label: '黄泉鬼渡' },
+        // 2026-12-12 打样期搭桥（恢复 2026-11-26 东口设计）：六图白名单内临潼关必须可达，
+        // 东口 (102,80) ⇄ 临潼关西口 (1,55)；原三个出口中的梅山/黄泉鬼渡打样期隐藏
+        { gx: 102, gy: 80, to: 'lintongguan', toGx: 1, toGy: 55, label: '临潼关' },
       ],
     },
     build(c) {
@@ -366,7 +369,7 @@ exits: [
     tagline: '仙阶之字 · 雪岭牌坊 · 截教妖修伏道',
     treeVariant: 'pine', rockVariant: 'crystal',
     decoDensity: 0.052, lampStep: 12,
-    deco: [['rock', 0.42], ['tree', 0.40], ['lantern_post', 0.08], ['stele', 0.06], ['crate', 0.04]],
+    deco: [['rock', 0.28], ['tree', 0.40], ['lantern_post', 0.08], ['stele', 0.06], ['crate', 0.04]],
     anchors: {
       spawns: [
         { gx: 44, gy: 26, group: ['jiaotu'] },
@@ -1416,6 +1419,8 @@ npc: { gx: 46, gy: 34, name: '太乙真人' },
       exits: [
         { gx: 40, gy: 98, to: 'jiepaiguan', toGx: 44, toGy: 1, label: '界牌关' },
         { gx: 40, gy: 1, to: 'chuanyunguan', toGx: 44, toGy: 102, label: '穿云关' },
+        // 打样期搭桥：西口回骷髅山白骨洞（界牌关/穿云关打样期隐藏，原出口保留数据）
+        { gx: 1, gy: 55, to: 'wild_shanxiao', toGx: 102, toGy: 80, label: '骷髅山白骨洞' },
       ],
     },
     build(c) {

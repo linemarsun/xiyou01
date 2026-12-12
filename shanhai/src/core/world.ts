@@ -35,6 +35,8 @@ export interface MapSpawn {
 export interface WorldMap {
   id: string;
   name: string;
+  /** 打样期隐藏（2026-12-12）：六图白名单之外的图保留全部数据但不显示——罗盘/路牌/传送菜单/死亡链路均过滤 */
+  hidden: boolean;
   /** 对应 art/maps/<scene>_<n>.png（旧单屏）或 art/world/<scene>/<cx>_<cy>.png（分块）的目录前缀 */
   scene: string;
   /** 横向区段数量（旧单屏地图按 1440×900 拼接）；二维分块地图用 width / TILE_W 折算 */
@@ -175,6 +177,28 @@ interface BaseLayout {
  * 北门券洞 gx=61..66 → 路牌 (62,10)，玩家不出墙即触发，免去「穿墙才能切图」）。
  * 成对的路牌互为对方落点，玩家一进图就站在回程路牌上。
  */
+/**
+ * 打样期开放白名单（2026-12-12）：主线任务链六图（q1-q5 完整）。
+ * 其余 24 张图保留 BASE_MAPS 数据、iso json 与全部素材，但罗盘全图/出口路牌/土行孙菜单/
+ * 死亡还阳链路一律不显示不触发；打样完成后逐张从白名单放开即可，无需改其他代码。
+ */
+export const ACTIVE_MAPS = new Set([
+  'taoyuan',      // 西岐城（主城）
+  'wild_heifeng', // 穿云岭古道
+  'wild_shanxiao',// 骷髅山白骨洞
+  'lintongguan',  // 临潼关（q4）
+  'wild_kunlun',  // 昆仑山道
+  'yuxugong',     // 玉虚宫（q5）
+]);
+export function isMapActive(id: string): boolean {
+  return ACTIVE_MAPS.has(id);
+}
+
+/** 存档地图回落：不存在或打样期隐藏 → 主城西岐（常用于读档与死亡重生前的校验） */
+export function resolveActiveMapId(mapId: string): string {
+  return isMapActive(mapId) ? mapId : 'taoyuan';
+}
+
 const BASE_MAPS: Record<string, BaseLayout> = {
   taoyuan: {
     name: '西岐城', scene: 'taoyuan',
@@ -246,6 +270,9 @@ isoExit('wild_luanzang', 1, 64, 'wild_shanxiao', 52, 102, '骷髅山白骨洞'),
       isoExit('wild_shanxiao', 1, 52, 'wild_heifeng', 126, 62, '穿云岭古道'),
       isoExit('wild_shanxiao', 102, 52, 'meishan', 1, 44, '梅山'),
 isoExit('wild_shanxiao', 52, 102, 'wild_luanzang', 1, 64, '黄泉鬼渡'),
+      // 打样期搭桥（恢复 2026-11-26 东口设计）：临潼关在六图白名单内必须可达，
+      // 东口 (102,80) ⇄ 临潼关西口 (1,55)；梅山/黄泉鬼渡方向打样期隐藏
+      isoExit('wild_shanxiao', 102, 80, 'lintongguan', 1, 55, '临潼关'),
     ],
   },
   /** 地府 80×112：一条黄泉直道贯穿南北，北口回黄泉、南口还阳回西岐城；鹿台深处妖火中藏着妲己真身 */
@@ -440,6 +467,8 @@ isoExit('jiepaiguan', 1, 44, 'yanshan', 78, 44, '燕山'),
     exits: [
       isoExit('lintongguan', 40, 98, 'jiepaiguan', 44, 1, '界牌关'),
       isoExit('lintongguan', 40, 1, 'chuanyunguan', 44, 102, '穿云关'),
+      // 打样期搭桥：西口回骷髅山白骨洞（界牌关/穿云关打样期隐藏，原出口保留数据）
+      isoExit('lintongguan', 1, 55, 'wild_shanxiao', 102, 80, '骷髅山白骨洞'),
     ],
   },
   /** 穿云关 88×104：云雾锁关 */
@@ -633,11 +662,16 @@ function expandMap(id: string, base: BaseLayout): WorldMap {
       segments: Math.max(1, Math.round(iw / TILE_W)), w: iw, h: ih,
       bounds: { minX: 0, maxX: iw, minY: 0, maxY: ih },
       spawns: base.spawns.map((s) => ({ group: [...s.group], x: s.x, y: s.y })),
-      exits: base.exits.map((e) => ({ ...e })),
+      // 打样期：活跃图剔除指向隐藏图的出口（渲染器/舆图/触发共用这份数据，一处过滤全局生效）；
+      // 隐藏图自身 exits 保留全量（数据不删，只是进不去）
+      exits: (isMapActive(id)
+        ? base.exits.filter((e) => isMapActive(e.to))
+        : base.exits).map((e) => ({ ...e })),
       npc: base.npc ? { ...base.npc } : undefined,
       tavern: base.tavern ? { ...base.tavern } : undefined,
       teleporter: base.teleporter ? { ...base.teleporter } : undefined,
       iso: { ...base.iso },
+      hidden: !isMapActive(id),
     };
   }
 
@@ -653,10 +687,14 @@ function expandMap(id: string, base: BaseLayout): WorldMap {
   return {
     id, name: base.name, scene: base.scene, segments, w, h,
     bounds: { minX: 60, maxX: w - 60, minY, maxY },
-    spawns, exits,
+    spawns,
+    exits: (isMapActive(id)
+      ? exits.filter((e) => isMapActive(e.to))
+      : exits),
     npc: base.npc ? { ...base.npc } : undefined,
     tavern: base.tavern ? { ...base.tavern } : undefined,
     teleporter: base.teleporter ? { ...base.teleporter } : undefined,
+    hidden: !isMapActive(id),
   };
 }
 
@@ -1121,9 +1159,9 @@ let petUidSeq = 0;
 
 export function newGame(setup: { classId: string; petId: string; playerName: string }): GameState {
   const first: PetInstance = { uid: `pet_${++petUidSeq}_${Math.random().toString(36).slice(2, 6)}`, defId: setup.petId, level: 1, exp: 0, equipped: {} };
-  // 出生地：朝歌帝都——落在比干身旁的御街（不可走时渲染器会就近吸附到可走格）
-  const zhao = WORLD_MAPS.zhaoge;
-  const zhaoHome = zhao.npc ?? zhao.teleporter!;
+  // 出生地：西岐城——落在姜子牙身旁的城内（打样期六图白名单；朝歌等隐藏图开放后可回改）
+  const home = WORLD_MAPS.taoyuan;
+  const homeNpc = home.npc ?? home.teleporter!;
   return {
     classId: setup.classId,
     activePetUid: first.uid,
@@ -1141,9 +1179,9 @@ export function newGame(setup: { classId: string; petId: string; playerName: str
     skillLevels: {},
     questStep: 0,
     questKills: 0,
-    mapId: 'zhaoge',
-    px: zhaoHome.x,
-    py: zhaoHome.y + 140,
+    mapId: 'taoyuan',
+    px: homeNpc.x,
+    py: homeNpc.y + 140,
     killedGroups: {},
   };
 }

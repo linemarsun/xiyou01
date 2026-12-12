@@ -146,6 +146,7 @@ export class MapPanel {
     const edges: Array<{ a: string; b: string }> = [];
     const drawn = new Set<string>();
     for (const m of Object.values(WORLD_MAPS)) {
+      if (m.hidden) continue; // 打样期：隐藏图不进舆图（节点/连线均不画）
       for (const e of m.exits) {
         if (!pos[e.to] || !WORLD_MAPS[e.to]) continue;
         const k = [m.id, e.to].sort().join('|');
@@ -227,7 +228,7 @@ export class MapPanel {
         links.push(`<line x1="${pa.x}" y1="${pa.y}" x2="${pb.x}" y2="${pb.y}" stroke="#c8ab6a" stroke-width="2" stroke-dasharray="5 4" opacity="0.8"/>`);
       }
     });
-    const nodes = Object.values(WORLD_MAPS).map((m) => {
+    const nodes = Object.values(WORLD_MAPS).filter((m) => !m.hidden).map((m) => {
       const p = pos[m.id];
       if (!p) return '';
       const cur = m.id === this.map.id;
