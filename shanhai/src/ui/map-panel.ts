@@ -57,6 +57,10 @@ export class MapPanel {
   /** 地形分类缓存（每个布局只算一次） */
   private terrain: Terrain | null = null;
   private terrainKey = '';
+  /** 静态地形烘焙层：西岐城 160×160 有一万余地形格 + 四千余 blocked 格，
+   *  每 250ms 全量重画（fill + 描边两次光栅化）是主线程周期性尖峰——开舆图走动卡顿的元凶。
+   *  地形/碰撞在同一张图内不变，烘焙一次后每帧只 drawImage（2026-12-13 卡顿修复） */
+  private terrainBake: HTMLCanvasElement | null = null;
 
   constructor(private map: WorldMap, private hooks: MapPanelHooks) {
     this.canvas = h('canvas', { class: 'map-canvas', width: CANVAS_W, height: CANVAS_H });
@@ -275,6 +279,7 @@ export class MapPanel {
     }
     this.terrain = { grid: g, types, blocked: collision.blocked };
     this.terrainKey = key;
+    this.terrainBake = null; // 布局/碰撞变了，烘焙层作废待重建
   }
 
   private worldToCanvas(p: Point): Point {
@@ -291,6 +296,12 @@ export class MapPanel {
   }
 
   private drawIso(ctx: CanvasRenderingContext2D, t: Terrain): void {
+    // 静态地形烘焙层：命中缓存直接贴图，无缓存时烘焙一次（scale/ox/oy 由 draw() 预先算好且整张图内不变）
+    if (!this.terrainBake) this.bakeTerrain(t);
+    if (this.terrainBake) {
+      ctx.drawImage(this.terrainBake, 0, 0);
+      return;
+    }
     const { grid: g, types, blocked } = t;
     const colors = ['', GROUND_COLOR.ground_grass, GROUND_COLOR.ground_dirt,
       GROUND_COLOR.ground_stone, GROUND_COLOR.ground_water, GROUND_COLOR.ground_snow];
@@ -335,6 +346,57 @@ export class MapPanel {
     ctx.strokeStyle = 'rgba(247,240,221,0.06)';
     ctx.lineWidth = 0.5;
     ctx.stroke();
+  }
+
+  /** 把地形分桶菱形 + blocked 深色层 + 描边一次性烘进离屏 canvas（与 drawIso 直接绘制同结果） */
+  private bakeTerrain(t: Terrain): void {
+    const bake = document.createElement('canvas');
+    bake.width = CANVAS_W;
+    bake.height = CANVAS_H;
+    const bctx = bake.getContext('2d');
+    if (!bctx) return;
+    const { grid: g, types, blocked } = t;
+    const colors = ['', GROUND_COLOR.ground_grass, GROUND_COLOR.ground_dirt,
+      GROUND_COLOR.ground_stone, GROUND_COLOR.ground_water, GROUND_COLOR.ground_snow];
+    const buckets: Point[][] = colors.map(() => []);
+    const hx = (g.tileW / 2) * this.scale, hy = (g.tileH / 2) * this.scale;
+    for (let gy = 0; gy < g.rows; gy++) {
+      for (let gx = 0; gx < g.cols; gx++) {
+        const code = types[gy * g.cols + gx];
+        if (!code) continue;
+        buckets[code].push({
+          x: (g.ox + (gx - gy) * (g.tileW / 2)) * this.scale + this.ox,
+          y: (g.oy + (gx + gy) * (g.tileH / 2)) * this.scale + this.oy,
+        });
+      }
+    }
+    for (let code = 1; code < colors.length; code++) {
+      if (buckets[code].length === 0) continue;
+      bctx.beginPath();
+      for (const p of buckets[code]) {
+        bctx.moveTo(p.x, p.y - hy);
+        bctx.lineTo(p.x + hx, p.y);
+        bctx.lineTo(p.x, p.y + hy);
+        bctx.lineTo(p.x - hx, p.y);
+        bctx.closePath();
+      }
+      bctx.fillStyle = colors[code];
+      bctx.fill();
+    }
+    bctx.beginPath();
+    for (const k of blocked) {
+      const [gx, gy] = k.split(',').map(Number);
+      if (gx < 0 || gy < 0 || gx >= g.cols || gy >= g.rows) continue;
+      const w = cellToWorld(g, gx, gy);
+      const p = this.worldToCanvas(w);
+      this.diamond(bctx, p.x, p.y, g);
+    }
+    bctx.fillStyle = 'rgba(26,22,18,0.72)';
+    bctx.fill();
+    bctx.strokeStyle = 'rgba(247,240,221,0.06)';
+    bctx.lineWidth = 0.5;
+    bctx.stroke();
+    this.terrainBake = bake;
   }
 
   private drawSegments(ctx: CanvasRenderingContext2D): void {
